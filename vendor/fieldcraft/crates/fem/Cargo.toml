@@ -1,0 +1,14 @@
+[package]
+name = "fieldcraft-fem"
+description = "FieldCraft's finite element kernels: shape functions, quadrature, strain-displacement matrices, element stiffness and mass, elastic constitutive matrices"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+fieldcraft-model = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }

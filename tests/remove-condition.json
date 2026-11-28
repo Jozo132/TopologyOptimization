@@ -1,0 +1,11 @@
+{
+  "entry": "remove-condition",
+  "design": "fixtures/cube-10mm.json",
+  "params": {
+    "name": "Missing"
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "no setup item"
+  }
+}

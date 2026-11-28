@@ -1,0 +1,545 @@
+{
+  "id": "topology-optimization",
+  "name": "Topology Optimization",
+  "version": "0.2.0",
+  "description": "Topology optimization with a native FieldCraft FEA and results UI companion.",
+  "capabilities": [
+    "commands@0.1"
+  ],
+  "runtime": {
+    "module": "topology-optimization.wasm",
+    "commands": [
+      "model.edges",
+      "model.faces",
+      "model.mesh",
+      "sketch.create",
+      "sketch.inspect",
+      "sketch.line",
+      "sketch.finish",
+      "solid.extrude"
+    ],
+    "entries": [
+      {
+        "name": "optimize",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "face",
+            "fixed_edges",
+            "load_edges"
+          ],
+          "properties": {
+            "face": {
+              "type": "array",
+              "title": "Design face",
+              "description": "One planar face with a straight-edged boundary on the body to optimize.",
+              "minItems": 1,
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face"
+                ]
+              }
+            },
+            "fixed_edges": {
+              "type": "array",
+              "title": "Fixed edges",
+              "description": "Straight boundary edges where both in-plane displacements are fixed.",
+              "minItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "edge"
+                ]
+              }
+            },
+            "load_edges": {
+              "type": "array",
+              "title": "Load edges",
+              "description": "Straight boundary edges receiving the total in-plane force.",
+              "minItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "edge"
+                ]
+              }
+            },
+            "thickness_mm": {
+              "type": "number",
+              "title": "Plate thickness",
+              "default": 3,
+              "minimum": 0.01,
+              "maximum": 100,
+              "unit": "mm"
+            },
+            "youngs_modulus_mpa": {
+              "type": "number",
+              "title": "Young's modulus",
+              "default": 70000,
+              "minimum": 1,
+              "maximum": 10000000,
+              "unit": "MPa"
+            },
+            "poisson_ratio": {
+              "type": "number",
+              "title": "Poisson ratio",
+              "default": 0.33,
+              "minimum": 0.01,
+              "maximum": 0.49
+            },
+            "force_n": {
+              "type": "number",
+              "title": "Total force",
+              "default": 100,
+              "minimum": 0.001,
+              "maximum": 100000000,
+              "unit": "N"
+            },
+            "force_angle_deg": {
+              "type": "number",
+              "title": "Force angle in face plane",
+              "description": "0 degrees points along the attached sketch's +X; 90 degrees points along +Y.",
+              "default": -90,
+              "minimum": -360,
+              "maximum": 360,
+              "unit": "deg"
+            },
+            "volume_fraction": {
+              "type": "number",
+              "title": "Target density fraction",
+              "description": "Constrains continuous SIMP densities; the thresholded CAD cut can retain more material.",
+              "default": 0.4,
+              "minimum": 0.1,
+              "maximum": 0.9
+            },
+            "elements_x": {
+              "type": "integer",
+              "title": "Elements along X",
+              "default": 32,
+              "minimum": 8,
+              "maximum": 80
+            },
+            "elements_y": {
+              "type": "integer",
+              "title": "Elements along Y",
+              "default": 20,
+              "minimum": 8,
+              "maximum": 80
+            },
+            "iterations": {
+              "type": "integer",
+              "title": "Optimization iterations",
+              "default": 40,
+              "minimum": 5,
+              "maximum": 100
+            },
+            "filter_radius_elements": {
+              "type": "number",
+              "title": "Sensitivity filter radius",
+              "default": 1.5,
+              "minimum": 1,
+              "maximum": 6,
+              "unit": "elements"
+            },
+            "density_threshold": {
+              "type": "number",
+              "title": "Cut density threshold",
+              "description": "Cells below this density are removed, except for a retained boundary and load/support band.",
+              "default": 0.35,
+              "minimum": 0.05,
+              "maximum": 0.95
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Model"
+          }
+        ]
+      },
+      {
+        "name": "optimize-3d",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "fixed_face",
+            "load_face"
+          ],
+          "properties": {
+            "fixed_face": {
+              "type": "array",
+              "title": "Bottom support face",
+              "description": "Horizontal bottom face; all three displacement components are fixed.",
+              "minItems": 1,
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face"
+                ]
+              }
+            },
+            "load_face": {
+              "type": "array",
+              "title": "Top load face",
+              "description": "Horizontal top face receiving the total downward force.",
+              "minItems": 1,
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face"
+                ]
+              }
+            },
+            "youngs_modulus_mpa": {
+              "type": "number",
+              "title": "Young's modulus",
+              "default": 70000,
+              "minimum": 1,
+              "maximum": 10000000,
+              "unit": "MPa"
+            },
+            "poisson_ratio": {
+              "type": "number",
+              "title": "Poisson ratio",
+              "default": 0.3,
+              "minimum": 0.01,
+              "maximum": 0.48
+            },
+            "force_n": {
+              "type": "number",
+              "title": "Total downward force",
+              "default": 100,
+              "minimum": 0.001,
+              "maximum": 100000000,
+              "unit": "N"
+            },
+            "volume_fraction": {
+              "type": "number",
+              "title": "Target density fraction",
+              "default": 0.4,
+              "minimum": 0.1,
+              "maximum": 0.9
+            },
+            "elements_x": {
+              "type": "integer",
+              "title": "Elements along X",
+              "default": 10,
+              "minimum": 3,
+              "maximum": 16
+            },
+            "elements_y": {
+              "type": "integer",
+              "title": "Elements along Y",
+              "default": 10,
+              "minimum": 3,
+              "maximum": 16
+            },
+            "elements_z": {
+              "type": "integer",
+              "title": "Elements along Z",
+              "default": 10,
+              "minimum": 3,
+              "maximum": 16
+            },
+            "iterations": {
+              "type": "integer",
+              "title": "Optimization iterations",
+              "default": 20,
+              "minimum": 1,
+              "maximum": 50
+            },
+            "filter_radius_elements": {
+              "type": "number",
+              "title": "Sensitivity filter radius",
+              "default": 1.5,
+              "minimum": 1,
+              "maximum": 4,
+              "unit": "elements"
+            },
+            "density_threshold": {
+              "type": "number",
+              "title": "Cut density threshold",
+              "default": 0.35,
+              "minimum": 0.05,
+              "maximum": 0.95
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Model"
+          }
+        ]
+      },
+      {
+        "name": "fieldcraft-2d",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "face",
+            "fixed_edges",
+            "load_edges"
+          ],
+          "properties": {
+            "face": {
+              "type": "array",
+              "title": "Design face",
+              "description": "One planar straight-edged plate face for FieldCraft linear static analysis.",
+              "minItems": 1,
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face"
+                ]
+              }
+            },
+            "fixed_edges": {
+              "type": "array",
+              "title": "Fixed edges",
+              "description": "Straight boundary edges where both in-plane displacements are fixed.",
+              "minItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "edge"
+                ]
+              }
+            },
+            "load_edges": {
+              "type": "array",
+              "title": "Load edges",
+              "description": "Straight boundary edges receiving the total in-plane force.",
+              "minItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "edge"
+                ]
+              }
+            },
+            "thickness_mm": {
+              "type": "number",
+              "title": "Plate thickness",
+              "default": 3,
+              "minimum": 0.01,
+              "maximum": 100,
+              "unit": "mm"
+            },
+            "youngs_modulus_mpa": {
+              "type": "number",
+              "title": "Young's modulus",
+              "default": 70000,
+              "minimum": 1,
+              "maximum": 10000000,
+              "unit": "MPa"
+            },
+            "poisson_ratio": {
+              "type": "number",
+              "title": "Poisson ratio",
+              "default": 0.33,
+              "minimum": 0.01,
+              "maximum": 0.49
+            },
+            "force_n": {
+              "type": "number",
+              "title": "Total force",
+              "default": 100,
+              "minimum": 0.001,
+              "maximum": 100000000,
+              "unit": "N"
+            },
+            "force_angle_deg": {
+              "type": "number",
+              "title": "Force angle in face plane",
+              "description": "Degrees in the deterministic face-local frame recorded in job metadata. On a horizontal face, +X follows global X.",
+              "default": -90,
+              "minimum": -360,
+              "maximum": 360,
+              "unit": "deg"
+            },
+            "elements_x": {
+              "type": "integer",
+              "title": "Elements along X",
+              "default": 32,
+              "minimum": 8,
+              "maximum": 80
+            },
+            "elements_y": {
+              "type": "integer",
+              "title": "Elements along Y",
+              "default": 20,
+              "minimum": 8,
+              "maximum": 80
+            },
+            "job_id": {
+              "type": "string",
+              "title": "Analysis name",
+              "description": "A new name using letters, digits and dashes. Run the native FieldCraft companion on the approved exchange folder.",
+              "default": "analysis",
+              "pattern": "^[a-zA-Z0-9-]{1,48}$",
+              "maxLength": 48
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "FieldCraft FEA 2D"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Model"
+          }
+        ]
+      },
+      {
+        "name": "fieldcraft-3d",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "fixed_face",
+            "load_face"
+          ],
+          "properties": {
+            "fixed_face": {
+              "type": "array",
+              "title": "Bottom support face",
+              "description": "Horizontal bottom face; all three displacement components are fixed.",
+              "minItems": 1,
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face"
+                ]
+              }
+            },
+            "load_face": {
+              "type": "array",
+              "title": "Top load face",
+              "description": "Horizontal top face receiving the total downward force.",
+              "minItems": 1,
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face"
+                ]
+              }
+            },
+            "youngs_modulus_mpa": {
+              "type": "number",
+              "title": "Young's modulus",
+              "default": 70000,
+              "minimum": 1,
+              "maximum": 10000000,
+              "unit": "MPa"
+            },
+            "poisson_ratio": {
+              "type": "number",
+              "title": "Poisson ratio",
+              "default": 0.3,
+              "minimum": 0.01,
+              "maximum": 0.48
+            },
+            "force_n": {
+              "type": "number",
+              "title": "Total downward force",
+              "default": 100,
+              "minimum": 0.001,
+              "maximum": 100000000,
+              "unit": "N"
+            },
+            "elements_x": {
+              "type": "integer",
+              "title": "Elements along X",
+              "default": 10,
+              "minimum": 3,
+              "maximum": 16
+            },
+            "elements_y": {
+              "type": "integer",
+              "title": "Elements along Y",
+              "default": 10,
+              "minimum": 3,
+              "maximum": 16
+            },
+            "elements_z": {
+              "type": "integer",
+              "title": "Elements along Z",
+              "default": 10,
+              "minimum": 3,
+              "maximum": 16
+            },
+            "job_id": {
+              "type": "string",
+              "title": "Analysis name",
+              "description": "A new name using letters, digits and dashes. Run the native FieldCraft companion on the approved exchange folder.",
+              "default": "analysis",
+              "pattern": "^[a-zA-Z0-9-]{1,48}$",
+              "maxLength": 48
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "FieldCraft FEA 3D"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Model"
+          }
+        ]
+      },
+      {
+        "name": "fieldcraft-status",
+        "effect": "read",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "FieldCraft analysis status"
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "job_id": {
+              "type": "string",
+              "title": "Analysis name",
+              "default": "analysis",
+              "pattern": "^[a-zA-Z0-9-]{1,48}$",
+              "maxLength": 48
+            }
+          }
+        }
+      }
+    ],
+    "limits": {
+      "fuel": 100000000000,
+      "memory_mib": 128,
+      "deadline_ms": 30000,
+      "stack_kib": 1024
+    },
+    "permissions": {
+      "files": [
+        {
+          "name": "fieldcraft",
+          "read": true,
+          "write": true
+        }
+      ]
+    }
+  }
+}

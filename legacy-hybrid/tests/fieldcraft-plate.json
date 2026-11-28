@@ -1,0 +1,74 @@
+{
+  "entry": "fieldcraft-2d",
+  "design": "fixtures/plate.sc",
+  "params": {
+    "face": [
+      {
+        "type": "face",
+        "body": "Plate",
+        "index": 0,
+        "point": [
+          21.690481051546996,
+          21.690481051546996,
+          3
+        ]
+      }
+    ],
+    "fixed_edges": [
+      {
+        "type": "edge",
+        "body": "Plate",
+        "index": 0,
+        "point": [
+          0,
+          30,
+          3
+        ]
+      }
+    ],
+    "load_edges": [
+      {
+        "type": "edge",
+        "body": "Plate",
+        "index": 2,
+        "point": [
+          100,
+          30,
+          3
+        ]
+      }
+    ],
+    "thickness_mm": 3,
+    "youngs_modulus_mpa": 70000,
+    "poisson_ratio": 0.33,
+    "force_n": 100,
+    "force_angle_deg": -90,
+    "elements_x": 16,
+    "elements_y": 8,
+    "job_id": "fieldcraft-plate"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "job_id": "fieldcraft-plate",
+        "state": "queued"
+      }
+    },
+    "files": [
+      "fieldcraft/fieldcraft-plate.request.json",
+      "fieldcraft/fieldcraft-plate.status.json"
+    ],
+    "model": {
+      "body_count": 1
+    }
+  },
+  "grants": {
+    "folders": [
+      {
+        "name": "fieldcraft",
+        "read": true,
+        "write": true
+      }
+    ]
+  }
+}

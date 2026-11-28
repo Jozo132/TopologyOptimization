@@ -1,0 +1,14 @@
+{
+  "entry": "clear-results",
+  "params": {},
+  "expect": {
+    "reply": {
+      "result": {
+        "removed_features": 0
+      }
+    },
+    "model": {
+      "body_count": 0
+    }
+  }
+}

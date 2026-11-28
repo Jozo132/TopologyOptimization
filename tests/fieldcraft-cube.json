@@ -1,0 +1,59 @@
+{
+  "description": "Optimize a 10 mm cube with the bottom face fixed and downward force on the top face.",
+  "entry": "fieldcraft-3d",
+  "design": "fixtures/cube-10mm.json",
+  "params": {
+    "fixed_face": [
+      {
+        "type": "face",
+        "body": "Cube",
+        "index": 5,
+        "point": [
+          2.9289321881345245,
+          7.0710678118654755,
+          0
+        ]
+      }
+    ],
+    "load_face": [
+      {
+        "type": "face",
+        "body": "Cube",
+        "index": 0,
+        "point": [
+          2.9289321881345245,
+          2.9289321881345245,
+          10
+        ]
+      }
+    ],
+    "force_n": 100,
+    "elements_x": 10,
+    "elements_y": 10,
+    "elements_z": 10,
+    "visualize": false,
+    "setup_mode": "quick"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "backend": "FieldCraft 0.8.1 embedded",
+        "state": "complete",
+        "force_imbalance_n": [
+          0,
+          0,
+          0
+        ],
+        "reaction_force_n": [
+          0,
+          0,
+          100
+        ]
+      }
+    },
+    "model": {
+      "body_count": 1
+    },
+    "tolerance": 1e-06
+  }
+}

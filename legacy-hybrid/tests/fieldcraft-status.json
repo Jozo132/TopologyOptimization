@@ -1,0 +1,10 @@
+{
+  "entry": "fieldcraft-status",
+  "params": {
+    "job_id": "analysis"
+  },
+  "grants": {},
+  "expect": {
+    "error": "permission_denied"
+  }
+}

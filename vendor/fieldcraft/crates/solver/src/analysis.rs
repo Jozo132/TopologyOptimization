@@ -1,0 +1,894 @@
+//! Linear static and frequency analysis of a model's step, and their results.
+
+use fieldcraft_fem::ElementType;
+use fieldcraft_fem::beam::BeamForces;
+use fieldcraft_fem::element::{Extrapolation, extrapolation};
+use fieldcraft_fem::quadrature::Rule;
+use fieldcraft_fem::shell::ShellStress;
+use fieldcraft_fem::{DofKind, DofLayout, PointStress, von_mises};
+use fieldcraft_model::{ElementKind, Model, Procedure, Resolved, Step};
+use serde::Serialize;
+
+use fieldcraft_parallel as parallel;
+
+use crate::cholesky::{Factor, FactorError, UpperColumns};
+use crate::constraints::{Budget, Reduction, coupling_rows, symmetry_rows};
+use crate::eigen::{Operator, Wanted, lanczos};
+use crate::ldlt::{Kind, Symmetric};
+use crate::ordering::fill_reducing_order;
+use crate::sparse::{Csr, NodeGraph, add_block, add_diagonal, add_scalar};
+use crate::system::{
+    InitialState, Mesh, Structural, StructuralKernel, add_thermal_loads, inelastic_warnings, loads, prescribed, structural_body_forces,
+    temperature_loads, translation_block,
+};
+use crate::{Error, Limits, Result};
+
+/// Size and effort of a solution.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, serde::Deserialize)]
+pub struct Stats {
+    /// Degrees of freedom: those of the mesh nodes (3 per solid node) and 6 per coupled
+    /// reference point.
+    pub dofs: usize,
+    /// Free degrees of freedom solved for.
+    pub equations: usize,
+    /// Entries in the Cholesky factor.
+    pub factor_entries: usize,
+    /// Lanczos vectors used (frequency analysis).
+    pub lanczos_vectors: usize,
+}
+
+/// Section forces and surface stresses of one shell element.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ShellResult {
+    pub label: u32,
+    pub kind: ElementKind,
+    pub stress: ShellStress,
+}
+
+/// End section forces of one beam element.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct BeamResult {
+    pub label: u32,
+    pub kind: ElementKind,
+    pub forces: BeamForces,
+}
+
+/// Stresses of one element.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ElementStress {
+    pub label: u32,
+    pub kind: ElementKind,
+    /// At the integration points.
+    pub points: Vec<PointStress>,
+    /// Extrapolated to the element's nodes, in its node order.
+    pub nodal: Vec<[f64; 6]>,
+    /// The equivalent plastic strain at the integration points (nonlinear steps with a plastic
+    /// material; empty otherwise).
+    pub plastic_strain: Vec<f64>,
+}
+
+/// The motion and reaction of a coupled reference point: translations along X, Y, Z, then
+/// rotations about them (reactions: forces, then moments). Directions no coupling ties are zero.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PointResult {
+    pub name: String,
+    pub label: u32,
+    pub displacement: [f64; 6],
+    pub reaction: [f64; 6],
+}
+
+/// The result of a static step.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct StaticResult {
+    pub step: String,
+    /// Node labels with degrees of freedom, sorted; the per-node vectors follow this order.
+    pub nodes: Vec<u32>,
+    pub displacement: Vec<[f64; 3]>,
+    /// Rotations about X, Y, Z (zero at nodes without rotations: those of solids and trusses
+    /// only).
+    pub rotation: Vec<[f64; 3]>,
+    /// Reaction forces (zero where nothing is prescribed).
+    pub reaction: Vec<[f64; 3]>,
+    /// Reaction moments at held rotations.
+    pub reaction_moment: Vec<[f64; 3]>,
+    /// Stress averaged at the nodes over the elements that share them (xx, yy, zz, xy, xz, yz).
+    pub stress: Vec<[f64; 6]>,
+    /// Von Mises stress of the averaged nodal stress.
+    pub von_mises: Vec<f64>,
+    pub elements: Vec<ElementStress>,
+    /// Shell section forces and surface stresses, by label (their top surface, the side their
+    /// normal points to, joins the nodal stress average).
+    pub shells: Vec<ShellResult>,
+    /// Beam end section forces, by label.
+    pub beams: Vec<BeamResult>,
+    /// The coupled reference points, by name.
+    pub reference_points: Vec<PointResult>,
+    /// Sum of the applied forces and of the reaction forces (moments are not included).
+    pub applied_total: [f64; 3],
+    pub reaction_total: [f64; 3],
+    pub stats: Stats,
+    pub warnings: Vec<String>,
+    /// The temperatures of a coupled temperature–displacement step, per node.
+    pub temperature: Option<Vec<f64>>,
+    /// The increments of a nonlinear static step (its stresses are Cauchy stresses and its
+    /// strains logarithmic strains).
+    pub nonlinear: Option<crate::nonlinear::History>,
+    /// Each contact's state at the end of a nonlinear static step, by name.
+    pub contacts: Vec<crate::contact::ContactResult>,
+}
+
+/// One natural mode.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Mode {
+    /// λ = ω², in (rad per time unit)².
+    pub eigenvalue: f64,
+    /// Cycles per time unit (0 for a rigid-body mode).
+    pub frequency: f64,
+    /// Mass-normalized (φᵀ M φ = 1), per node in [`FrequencyResult::nodes`] order.
+    pub shape: Vec<[f64; 3]>,
+    /// The rotations of the shape (zero at nodes without rotations).
+    pub rotation: Vec<[f64; 3]>,
+    /// Participation factors Γ = φᵀ M r for unit translations along X, Y, Z.
+    pub participation: [f64; 3],
+    /// Effective mass Γ² along X, Y, Z.
+    pub effective_mass: [f64; 3],
+    /// The shape at the coupled reference points ([`FrequencyResult::reference_points`] order):
+    /// translations, then rotations.
+    pub point_shape: Vec<[f64; 6]>,
+}
+
+/// The result of a frequency step.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct FrequencyResult {
+    pub step: String,
+    pub nodes: Vec<u32>,
+    /// The coupled reference points' names and labels.
+    pub reference_points: Vec<(String, u32)>,
+    pub modes: Vec<Mode>,
+    /// Mass of the model.
+    pub total_mass: f64,
+    pub stats: Stats,
+    pub warnings: Vec<String>,
+    /// For a buckling step: its modes' eigenvalues are load factors (`frequency`, participation
+    /// and total mass are zero) and this says what else the eigenproblem found.
+    pub buckling: Option<crate::buckle::Buckling>,
+}
+
+/// Mass matrix choice for a frequency analysis.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MassKind {
+    #[default]
+    Consistent,
+    Lumped,
+}
+
+/// Options of a frequency analysis.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct FrequencyOptions {
+    pub mass: MassKind,
+    /// The spectral shift σ (eigenvalue units); by default 0 for a supported structure and a
+    /// small negative value for a free one.
+    pub shift: Option<f64>,
+}
+
+/// The assembled matrices and the model's mass.
+pub(crate) struct Assembled {
+    pub(crate) k: Csr,
+    m: Option<Csr>,
+}
+
+/// Elements whose matrices are computed together before they are added.
+pub(crate) const ROUND: usize = 4096;
+
+/// Elements per parallel task.
+pub(crate) const GRAIN: usize = 16;
+
+/// Assemble the stiffness (and the mass when `mass` is set) on the mesh's node graph.
+pub(crate) fn assemble(mesh: &Mesh, graph: &NodeGraph, mass: Option<MassKind>) -> Result<Assembled> {
+    let layout = &mesh.layout;
+    let mut k = graph.zero_matrix(layout);
+    let mut m = mass.map(|_| graph.zero_matrix(layout));
+    // Element matrices are computed in parallel, a round at a time, and added in label order
+    // (the sums are those of a sequential loop).
+    for round in parallel::blocks(mesh.elements.len(), ROUND) {
+        let elements = mesh.elements.get(round).unwrap_or_default();
+        let matrices = parallel::map_grained(elements.len(), GRAIN, |i| -> Result<_> {
+            let Some(e) = elements.get(i) else { return Err(Error::Internal("element index".into())) };
+            let kernel = e.kernel()?;
+            let at = |err| Error::element(e.label, err);
+            let stiffness = kernel.stiffness(&e.d).map_err(at)?.data;
+            let element_mass = match mass {
+                None => None,
+                Some(kind) => {
+                    let rho = e.density.ok_or_else(|| Error::Invalid(format!("element {} has no density", e.label)))?;
+                    Some(match kind {
+                        MassKind::Consistent => kernel.mass(rho).map_err(at)?.data,
+                        MassKind::Lumped => kernel.lumped_mass(rho).map_err(at)?,
+                    })
+                }
+            };
+            Ok((kernel.dofs().node, stiffness, element_mass))
+        });
+        for (e, computed) in elements.iter().zip(matrices) {
+            let (kinds, stiffness, element_mass) = computed?;
+            add_block(&mut k, layout, &e.nodes, kinds, &stiffness)?;
+            if let (Some(mm), Some(kind), Some(data)) = (m.as_mut(), mass, element_mass) {
+                match kind {
+                    MassKind::Consistent => add_scalar(mm, layout, &e.nodes, kinds, &data)?,
+                    MassKind::Lumped => add_diagonal(mm, layout, &e.nodes, kinds, &data)?,
+                }
+            }
+        }
+    }
+    let kinds = mesh.translation_kinds();
+    for t in &mesh.trusses {
+        let truss = t.truss()?;
+        let at = |err| Error::element(t.label, err);
+        let stiffness = translation_block(&truss.stiffness(t.young, t.area).map_err(at)?.data, t.nodes.len(), kinds);
+        add_block(&mut k, layout, &t.nodes, kinds, &stiffness)?;
+        if let (Some(mm), Some(kind)) = (m.as_mut(), mass) {
+            let rho = t.density.ok_or_else(|| Error::Invalid(format!("element {} has no density", t.label)))?;
+            match kind {
+                MassKind::Consistent => add_scalar(mm, layout, &t.nodes, kinds, &truss.mass(rho, t.area).map_err(at)?.data)?,
+                MassKind::Lumped => add_diagonal(mm, layout, &t.nodes, kinds, &truss.lumped_mass(rho, t.area).map_err(at)?)?,
+            }
+        }
+    }
+    // Beams and shells as the solids: their matrices in parallel, a round at a time, added in
+    // order, so the sums and the first error are those of a sequential loop.
+    for round in parallel::blocks(mesh.structural.len(), ROUND) {
+        let elements = mesh.structural.get(round).unwrap_or_default();
+        let matrices = parallel::map_grained(elements.len(), GRAIN, |i| -> Result<_> {
+            let Some(s) = elements.get(i) else { return Err(Error::Internal("element index".into())) };
+            let kernel = s.kernel()?;
+            let at = |err| Error::element(s.label, err);
+            let stiffness = kernel.stiffness().map_err(at)?.data;
+            let element_mass = match (m.is_some(), mass) {
+                (true, Some(kind)) => {
+                    let rho = s.density.ok_or_else(|| Error::Invalid(format!("element {} has no density", s.label)))?;
+                    Some(kernel.mass(rho, kind).map_err(at)?.data)
+                }
+                _ => None,
+            };
+            Ok((stiffness, element_mass))
+        });
+        for (s, computed) in elements.iter().zip(matrices) {
+            let (stiffness, element_mass) = computed?;
+            add_block(&mut k, layout, &s.nodes, Structural::KINDS, &stiffness)?;
+            if let (Some(mm), Some(data)) = (m.as_mut(), element_mass) {
+                add_block(mm, layout, &s.nodes, Structural::KINDS, &data)?;
+            }
+        }
+    }
+    mesh.discrete.add_stiffness(&mut k)?;
+    if let Some(mm) = m.as_mut() {
+        mesh.discrete.add_mass(mm)?;
+    }
+    Ok(Assembled { k, m })
+}
+
+/// Factor a free-dof matrix; a singular pivot is reported as the free-dof column it hit.
+pub(crate) fn factor_raw(a: &Csr, limits: &Limits) -> std::result::Result<Factor, FactorError> {
+    Factor::new(&UpperColumns::from_symmetric(a), limits.max_factor_entries)
+}
+
+/// Factor a free-dof matrix by Cholesky, LDLᵀ, or Cholesky with LDLᵀ when it is not positive
+/// definite ([`Kind`]).
+pub(crate) fn factor_symmetric(a: &Csr, limits: &Limits, kind: Kind) -> std::result::Result<Symmetric, FactorError> {
+    Symmetric::new(&UpperColumns::from_symmetric(a), limits.max_factor_entries, kind)
+}
+
+/// A factorization failure in the user's terms: the node (or reference point) and direction of
+/// a singular pivot.
+pub(crate) fn factor_error(e: FactorError, mesh: &Mesh, reduction: &Reduction) -> Error {
+    match e {
+        FactorError::TooLarge { entries, limit } => Error::factor_limit(entries, limit),
+        FactorError::OutOfMemory { entries } => Error::Limit(format!("not enough memory for the factorization ({entries} entries)")),
+        FactorError::Internal(what) => Error::Internal(what),
+        FactorError::Cancelled => Error::Model(fieldcraft_model::Error::Cancelled),
+        FactorError::NotPositiveDefinite { column } => {
+            let at = reduction.eq_dof.get(column).map_or_else(|| "an unknown degree of freedom".to_string(), |d| mesh.describe_dof(*d));
+            Error::Singular(format!(
+                "the stiffness is singular at {at}: the model can move without straining (missing or insufficient boundary conditions, a part not connected to the rest, or a reference point direction nothing holds)"
+            ))
+        }
+        FactorError::Singular { column } => {
+            let at = reduction.eq_dof.get(column).map_or_else(|| "an unknown degree of freedom".to_string(), |d| mesh.describe_dof(*d));
+            Error::Singular(format!(
+                "the matrix is singular at {at}: no pivot of its supernode is more than round-off (a mechanism, or a shift or load at an eigenvalue)"
+            ))
+        }
+    }
+}
+
+/// The structural directions (0..N) of layout slot `slot` in a full vector, zero where the slot
+/// has none.
+fn directions<const N: usize>(full: &[f64], layout: &DofLayout, slot: usize) -> [f64; N] {
+    std::array::from_fn(|c| DofKind::from_direction(c).and_then(|k| layout.dof(slot, k)).and_then(|d| full.get(d)).copied().unwrap_or(0.0))
+}
+
+/// A full vector split into the mesh nodes' translations and rotations (zero where a node has
+/// none), per node, and the reference points' translations and rotations, per point.
+pub(crate) fn split(full: &[f64], mesh: &Mesh) -> (Vec<[f64; 3]>, Vec<[f64; 3]>, Vec<[f64; 6]>) {
+    let l = &mesh.layout;
+    let (translation, rotation) = (0..l.nodes())
+        .map(|n| {
+            let [a, b, c, d, e, f] = directions::<6>(full, l, n);
+            ([a, b, c], [d, e, f])
+        })
+        .unzip();
+    (translation, rotation, (0..mesh.points.len()).map(|k| directions(full, l, l.point_slot(k))).collect())
+}
+
+/// The matrix pattern of the mesh (node blocks of its elements, trusses and discrete elements)
+/// and the order of its nodes for the factorization.
+pub(crate) fn pattern(mesh: &Mesh) -> (NodeGraph, Vec<usize>) {
+    let graph = NodeGraph::new(mesh.block_count(), mesh.blocks());
+    // The order covers the mesh nodes; reference point equations follow them.
+    let n = mesh.labels.len();
+    let order = if graph.adjacency.len() == n {
+        fill_reducing_order(&mesh.xyz, &graph.adjacency)
+    } else {
+        let mesh_part: Vec<Vec<usize>> = graph.adjacency.iter().take(n).map(|row| row.iter().copied().filter(|b| *b < n).collect()).collect();
+        fill_reducing_order(&mesh.xyz, &mesh_part)
+    };
+    (graph, order)
+}
+
+/// Warnings for what a step without velocities ignores.
+pub(crate) fn ignored_dashpots(mesh: &Mesh, warnings: &mut Vec<String>) {
+    let names = mesh.discrete.dashpots();
+    if !names.is_empty() {
+        warnings.push(format!(
+            "dashpots {} act in dynamic steps only; this step ignores them",
+            names.iter().map(|n| format!("`{n}`")).collect::<Vec<_>>().join(", ")
+        ));
+    }
+}
+
+/// Constraint rows, prescribed values and their elimination for a step.
+/// The model, its resolved view, the mesh and the step being solved.
+pub(crate) struct Setup<'a> {
+    pub(crate) model: &'a Model,
+    pub(crate) resolved: &'a Resolved,
+    pub(crate) mesh: &'a Mesh,
+    pub(crate) step: &'a Step,
+}
+
+pub(crate) fn reduction(s: &Setup, values: bool, order: &[usize], budget: Budget, warnings: &mut Vec<String>) -> Result<Reduction> {
+    let mut rows = coupling_rows(s.model, s.resolved, s.mesh)?;
+    rows.extend(crate::tie::rows(s.model, s.resolved, s.mesh, warnings)?);
+    // Reference point directions exist when a coupling, tie or discrete element uses them.
+    let used: std::collections::BTreeSet<usize> = rows.iter().flat_map(|r| r.terms.iter().map(|t| t.0)).chain(s.mesh.discrete.dofs()).collect();
+    let node_dofs = s.mesh.layout.node_dofs();
+    // Boundary conditions first, as the elimination takes them.
+    let mut symmetry = symmetry_rows(s.model, s.resolved, s.mesh, s.step, |d| d < node_dofs || used.contains(&d))?;
+    symmetry.append(&mut rows);
+    let rows = symmetry;
+    Reduction::new(
+        &s.mesh.layout,
+        s.mesh.discrete.dofs(),
+        order,
+        &rows,
+        |active| prescribed(s.model, s.resolved, s.mesh, s.step, values, active, warnings),
+        budget,
+    )
+}
+
+/// The reduced matrices' memory budget: the factorization's.
+pub(crate) fn budget(limits: &Limits, mesh: &Mesh, graph: &NodeGraph, matrices: usize) -> Budget {
+    Budget { max_bytes: limits.max_factor_entries.saturating_mul(8), pattern_entries: graph.entries(&mesh.layout), matrices }
+}
+
+/// Solve a linear static step: the step named `step`, or the model's only static step.
+///
+/// A coupled temperature–displacement step is solved here too: its steady temperatures first
+/// ([`crate::heat`]), then the equilibrium with their thermal strains. The coupling is one-way
+/// (temperature strains the solid; deformation does not heat it), which is the whole of linear
+/// quasi-static thermoelasticity without thermoelastic dissipation, so solving the two in turn
+/// is the monolithic solution exactly.
+pub fn solve_static(model: &Model, step: Option<&str>, limits: &Limits) -> Result<StaticResult> {
+    // A job cancelled before it starts stops here, before any setup work.
+    fieldcraft_model::progress::check()?;
+    let resolved = model.resolve()?;
+    let step = model.select_step(
+        step,
+        |p| matches!(p, Procedure::Static {} | Procedure::CoupledTemperatureDisplacement {}),
+        "static or coupled temperature–displacement",
+    )?;
+    crate::system::refuse_contact(model, "linear static")?;
+    let mesh = Mesh::new(model, &resolved, limits.max_dofs)?;
+    static_on(&Setup { model, resolved: &resolved, mesh: &mesh, step }, limits)
+}
+
+/// Static equilibrium on an already validated step and mesh, also used for a buckling preload.
+pub(crate) fn static_on(setup: &Setup<'_>, limits: &Limits) -> Result<StaticResult> {
+    fieldcraft_model::progress::check()?;
+    let (model, resolved, mesh, step) = (setup.model, setup.resolved, setup.mesh, setup.step);
+    let mut warnings: Vec<String> = resolved.warnings.iter().map(ToString::to_string).chain(mesh.warnings.iter().cloned()).collect();
+    warnings.extend(inelastic_warnings(model));
+    // The temperature field: the coupled step's own heat solution, or the step's temperature
+    // loads.
+    let (field, temperature) = match step.procedure {
+        Procedure::CoupledTemperatureDisplacement {} => {
+            let field = crate::heat::temperatures_at(model, resolved, step, limits, &mesh.labels)?;
+            let temperature = field.iter().map(|t| t.unwrap_or(0.0)).collect();
+            (Some(field), Some(temperature))
+        }
+        _ => (temperature_loads(model, resolved, mesh, step)?, None),
+    };
+    let initial = InitialState::new(model, mesh, step, &mut warnings)?;
+    if field.is_some() && !mesh.structural.is_empty() {
+        warnings.push("shells and beams take no thermal strain yet; the temperatures strain the solid, 2D and truss elements only".into());
+    }
+    let (graph, order) = pattern(mesh);
+    ignored_dashpots(mesh, &mut warnings);
+    let red = reduction(setup, true, &order, budget(limits, mesh, &graph, 1), &mut warnings)?;
+    let mut f = loads(model, resolved, mesh, step, &red.active)?;
+    if let Some(field) = &field {
+        add_thermal_loads(&mut f, mesh, field, &initial.temperature)?;
+    }
+    initial.add_stress_loads(&mut f, mesh)?;
+    let k = assemble(mesh, &graph, None)?.k;
+    if red.neq() == 0 {
+        return Err(Error::Invalid("every degree of freedom is prescribed; there is nothing to solve".into()));
+    }
+    let [kff] = red.reduce([&k])?;
+    let chol = factor_raw(&kff, limits).map_err(|e| factor_error(e, mesh, &red))?;
+    drop(kff);
+    let mut q = red.rhs(&f, &k);
+    chol.solve(&mut q)?;
+    let u = red.expand(&q, true);
+    if u.iter().any(|x| !x.is_finite()) {
+        return Err(Error::Singular("the solution is not finite; the model is ill-conditioned".into()));
+    }
+    let (displacement, rotation, point_motion) = split(&u, mesh);
+    let reactions = red.reactions(&k, &u, &f);
+    let (reaction, reaction_moment, point_reaction) = split(&reactions, mesh);
+    let (mut applied_total, mut reaction_total) = ([0.0; 3], [0.0; 3]);
+    for (dof, (fv, rv)) in f.iter().zip(&reactions).enumerate() {
+        let Some(d) = mesh.kind(dof).and_then(DofKind::direction) else { continue };
+        if let (Some(a), Some(r)) = (applied_total.get_mut(d), reaction_total.get_mut(d)) {
+            *a += fv;
+            *r += rv;
+        }
+    }
+    let reference_points = mesh
+        .points
+        .iter()
+        .zip(point_motion.iter().zip(&point_reaction))
+        .map(|(p, (d, r))| PointResult { name: p.name.clone(), label: p.label, displacement: *d, reaction: *r })
+        .collect();
+    // Stresses: one extrapolation per element type and rule.
+    let mut extrapolations: Vec<(&'static ElementType, Rule, Extrapolation)> = Vec::new();
+    let mut elements = Vec::with_capacity(mesh.elements.len());
+    let mut sum = vec![[0.0; 6]; mesh.labels.len()];
+    let mut count = vec![0u32; mesh.labels.len()];
+    let all_points = parallel::map_grained(mesh.elements.len(), GRAIN, |i| -> Result<_> {
+        let Some(e) = mesh.elements.get(i) else { return Err(Error::Internal("element index".into())) };
+        let kernel = e.kernel()?;
+        let ue: Vec<[f64; 3]> = e.nodes.iter().map(|n| displacement.get(*n).copied().unwrap_or_default()).collect();
+        let thermal = field.as_deref().and_then(|t| e.thermal_strain(t, &initial.temperature));
+        let sigma0 = e.initial_stress(&initial.stress);
+        let points = kernel.stresses_from(&e.d, &ue, thermal.as_ref(), sigma0.as_deref()).map_err(|err| Error::element(e.label, err))?;
+        Ok((points, kernel.ty(), kernel.rule()))
+    });
+    for (e, computed) in mesh.elements.iter().zip(all_points) {
+        let (points, ty, rule) = computed?;
+        let at = |err| Error::element(e.label, err);
+        let values: Vec<[f64; 6]> = points.iter().map(|p| p.stress).collect();
+        let cached = extrapolations.iter().position(|(t, r, _)| std::ptr::eq(*t, ty) && *r == rule);
+        let index = match cached {
+            Some(i) => i,
+            None => {
+                extrapolations.push((ty, rule, extrapolation(ty, rule).map_err(at)?));
+                extrapolations.len() - 1
+            }
+        };
+        let nodal = extrapolations.get(index).map(|(_, _, x)| x.apply(&values)).unwrap_or_default();
+        for (n, s) in e.nodes.iter().zip(&nodal) {
+            if let (Some(acc), Some(c)) = (sum.get_mut(*n), count.get_mut(*n)) {
+                for k in 0..6 {
+                    acc[k] += s[k];
+                }
+                *c += 1;
+            }
+        }
+        elements.push(ElementStress { label: e.label, kind: e.kind, points, nodal, plastic_strain: Vec::new() });
+    }
+    for t in &mesh.trusses {
+        let truss = t.truss()?;
+        let at = |err| Error::element(t.label, err);
+        let ue: Vec<[f64; 3]> = t.nodes.iter().map(|n| displacement.get(*n).copied().unwrap_or_default()).collect();
+        let thermal = field.as_deref().and_then(|f| t.thermal_strain(f, &initial.temperature));
+        let points = truss.stresses_with(t.young, &ue, thermal.as_ref()).map_err(at)?;
+        let nodal = truss.extrapolate(&points.iter().map(|p| p.stress).collect::<Vec<_>>()).map_err(at)?;
+        for (n, s) in t.nodes.iter().zip(&nodal) {
+            if let (Some(acc), Some(c)) = (sum.get_mut(*n), count.get_mut(*n)) {
+                for k in 0..6 {
+                    acc[k] += s[k];
+                }
+                *c += 1;
+            }
+        }
+        elements.push(ElementStress { label: t.label, kind: t.kind, points, nodal, plastic_strain: Vec::new() });
+    }
+    elements.sort_by_key(|e| e.label);
+    let (mut shells, mut beams) = (Vec::new(), Vec::new());
+    let per_volume = structural_body_forces(model, resolved, mesh, step)?;
+    for (s, body) in mesh.structural.iter().zip(&per_volume) {
+        let at = |err| Error::element(s.label, err);
+        let dofs = mesh
+            .layout
+            .element_dofs(&s.nodes, Structural::KINDS)
+            .ok_or_else(|| Error::Internal(format!("element {} degrees of freedom", s.label)))?;
+        let ue: Vec<f64> = dofs.iter().map(|d| u.get(*d).copied().unwrap_or(0.0)).collect();
+        match s.kernel()? {
+            StructuralKernel::Shell(shell) => {
+                let stress = shell.stresses(&ue).map_err(at)?;
+                for (n, v) in s.nodes.iter().zip(&stress.top) {
+                    if let (Some(acc), Some(c)) = (sum.get_mut(*n), count.get_mut(*n)) {
+                        for k in 0..6 {
+                            acc[k] += v[k];
+                        }
+                        *c += 1;
+                    }
+                }
+                shells.push(ShellResult { label: s.label, kind: s.kind, stress });
+            }
+            StructuralKernel::Beam(beam) => beams.push(BeamResult { label: s.label, kind: s.kind, forces: beam.forces(&ue, *body).map_err(at)? }),
+        }
+    }
+    let stress: Vec<[f64; 6]> = sum.iter().zip(&count).map(|(s, c)| s.map(|v| if *c > 0 { v / f64::from(*c) } else { 0.0 })).collect();
+    let von_mises = stress.iter().map(von_mises).collect();
+    let scale = crate::system::balance_scale(&applied_total, &reaction_total, &reaction);
+    let ground = mesh.discrete.ground_force(&u, mesh);
+    let imbalance = (0..3).map(|c| (applied_total[c] + reaction_total[c] + ground[c]).abs()).fold(0.0, f64::max);
+    if scale > 0.0 && imbalance > crate::system::BALANCE_TOLERANCE * scale {
+        warnings.push(format!("loads and reactions differ by {imbalance:.3e} (relative {:.1e})", imbalance / scale));
+    }
+    Ok(StaticResult {
+        step: step.name.clone(),
+        nodes: mesh.labels.clone(),
+        displacement,
+        rotation,
+        reaction,
+        reaction_moment,
+        stress,
+        von_mises,
+        elements,
+        shells,
+        beams,
+        reference_points,
+        applied_total,
+        reaction_total,
+        stats: Stats { dofs: mesh.dofs(), equations: red.neq(), factor_entries: chol.entries(), lanczos_vectors: 0 },
+        warnings,
+        temperature,
+        nonlinear: None,
+        contacts: Vec::new(),
+    })
+}
+
+struct ShiftInvert<'a> {
+    m: &'a Csr,
+    factor: &'a Factor,
+}
+
+impl Operator for ShiftInvert<'_> {
+    fn n(&self) -> usize {
+        self.m.n
+    }
+    fn mass(&self, x: &[f64], y: &mut [f64]) {
+        self.m.mul(x, y);
+    }
+    fn solve(&self, x: &mut [f64]) -> Result<()> {
+        self.factor.solve(x)
+    }
+}
+
+/// Block size of the Lanczos iteration: enough for the six rigid-body modes of a free body.
+pub(crate) const BLOCK: usize = 6;
+
+/// Most Lanczos vectors for `neq` equations: the basis (vectors and their mass products) costs
+/// 2 n × vectors, capped with the factor's entry limit.
+pub(crate) fn lanczos_basis(limits: &Limits, neq: usize) -> usize {
+    let by_memory = limits.max_factor_entries / (2 * neq).max(1);
+    limits.max_lanczos_vectors.min(by_memory).max(BLOCK.min(neq))
+}
+
+/// A free body's frequency shift, as a fraction of the mean squared angular frequency of its
+/// diagonal (stiffness over mass): below the rigid-body modes, above round-off.
+const RIGID_SHIFT: f64 = 1e-6; // unit-factors: relative to the diagonal's ratio
+
+/// Relative residual of an accepted Ritz pair.
+pub(crate) const TOLERANCE: f64 = 1e-9; // unit-factors: a relative residual
+
+/// Solve a frequency step (the step named `step`, or the model's only frequency step): the
+/// lowest natural modes within the step's frequency range.
+pub fn solve_frequency(model: &Model, step: Option<&str>, options: &FrequencyOptions, limits: &Limits) -> Result<FrequencyResult> {
+    // A job cancelled before it starts stops here, before any setup work.
+    fieldcraft_model::progress::check()?;
+    let resolved: Resolved = model.resolve()?;
+    let step = model.select_step(step, |p| matches!(p, Procedure::Frequency { .. }), "frequency")?;
+    let Procedure::Frequency { modes, min_hz, max_hz } = step.procedure else {
+        return Err(Error::Internal("frequency step".into()));
+    };
+    if let Some(s) = options.shift
+        && !s.is_finite()
+    {
+        return Err(Error::Invalid(format!("the shift must be a finite number, got {s}")));
+    }
+    crate::system::refuse_contact(model, "frequency")?;
+    let mesh = Mesh::new(model, &resolved, limits.max_dofs)?;
+    let mut warnings: Vec<String> = resolved.warnings.iter().map(ToString::to_string).chain(mesh.warnings.iter().cloned()).collect();
+    warnings.extend(inelastic_warnings(model));
+    warnings.extend(fieldcraft_model::initial::left_out(model, step));
+    let (graph, order) = pattern(&mesh);
+    ignored_dashpots(&mesh, &mut warnings);
+    let setup = Setup { model, resolved: &resolved, mesh: &mesh, step };
+    let red = reduction(&setup, false, &order, budget(limits, &mesh, &graph, 2), &mut warnings)?;
+    let Assembled { k, m } = assemble(&mesh, &graph, Some(options.mass))?;
+    fieldcraft_model::progress::check()?;
+    let m = m.ok_or_else(|| Error::Internal("mass matrix".into()))?;
+    // Every element's mass entries between translations sum to its mass, once per direction
+    // (the mean over the directions for a point mass given per direction; rotary inertia, and
+    // the translation–rotation coupling of shells and beams, are left out), added in storage
+    // order.
+    let translation: Vec<bool> = (0..m.n).map(|d| mesh.kind(d).and_then(DofKind::direction).is_some_and(|c| c < 3)).collect();
+    let mut translational = 0.0;
+    for d in (0..m.n).filter(|d| translation.get(*d).copied().unwrap_or(false)) {
+        let (cols, vals) = m.row(d);
+        for (c, v) in cols.iter().zip(vals) {
+            if translation.get(*c).copied().unwrap_or(false) {
+                translational += v;
+            }
+        }
+    }
+    let total_mass = translational / mesh.translation_kinds().len() as f64;
+    let neq = red.neq();
+    if neq == 0 {
+        return Err(Error::Invalid("every degree of freedom is held; there is nothing to vibrate".into()));
+    }
+    let [kff, mff] = red.reduce([&k, &m])?;
+    drop((k, m));
+    let shifted = |s: f64| -> Result<Factor> { factor_raw(&kff.add_scaled(-s, &mff)?, limits).map_err(|e| factor_error(e, &mesh, &red)) };
+    let (shift, chol) = match options.shift {
+        Some(s) => (s, shifted(s)?),
+        None => match factor_raw(&kff, limits) {
+            Ok(f) => (0.0, f),
+            Err(FactorError::NotPositiveDefinite { .. }) => {
+                // A free (or partly free) body: shift below zero so the rigid-body modes come out.
+                let (tk, tm): (f64, f64) = (kff.diagonal().iter().sum(), mff.diagonal().iter().sum());
+                if !(tk > 0.0 && tm > 0.0) {
+                    return Err(Error::Singular("the stiffness or mass has no positive diagonal".into()));
+                }
+                let s = -RIGID_SHIFT * tk / tm;
+                warnings.push("the structure is not fully supported; rigid-body modes appear at (near) zero frequency".into());
+                (s, shifted(s)?)
+            }
+            Err(e) => return Err(factor_error(e, &mesh, &red)),
+        },
+    };
+    drop(kff);
+    let two_pi = 2.0 * std::f64::consts::PI;
+    let wanted = Wanted {
+        count: usize::try_from(modes).unwrap_or(usize::MAX).min(neq),
+        min: min_hz.map_or(f64::NEG_INFINITY, |f| (two_pi * f).powi(2)),
+        max: max_hz.map_or(f64::INFINITY, |f| (two_pi * f).powi(2)),
+    };
+    let max_basis = lanczos_basis(limits, neq);
+    let op = ShiftInvert { m: &mff, factor: &chol };
+    let pairs = lanczos(&op, shift, wanted, BLOCK, max_basis, TOLERANCE)?;
+    // Participation: Γ_d = φᵀ M r_d with r_d the unit translation along d on the free equations
+    // (mesh and reference point translations).
+    let directions: Vec<Option<usize>> = red.eq_dof.iter().map(|dof| mesh.kind(*dof).and_then(DofKind::direction)).collect();
+    let mr: Vec<Vec<f64>> = (0..3)
+        .map(|d| {
+            let r: Vec<f64> = directions.iter().map(|dir| if *dir == Some(d) { 1.0 } else { 0.0 }).collect();
+            let mut y = vec![0.0; neq];
+            mff.mul(&r, &mut y);
+            y
+        })
+        .collect();
+    let mut out = Vec::with_capacity(pairs.values.len());
+    for (lambda, phi) in pairs.values.iter().zip(&pairs.vectors) {
+        let participation = [0, 1, 2].map(|d| mr.get(d).map_or(0.0, |y| y.iter().zip(phi).map(|(a, b)| a * b).sum()));
+        let (shape, rotation, point_shape) = split(&red.expand(phi, false), &mesh);
+        out.push(Mode {
+            eigenvalue: *lambda,
+            frequency: lambda.max(0.0).sqrt() / two_pi,
+            shape,
+            rotation,
+            participation,
+            effective_mass: participation.map(|g| g * g),
+            point_shape,
+        });
+    }
+    if out.len() < wanted.count && max_hz.is_none() {
+        warnings.push(format!("found {} of the {modes} modes asked for", out.len()));
+    }
+    Ok(FrequencyResult {
+        step: step.name.clone(),
+        nodes: mesh.labels.clone(),
+        reference_points: mesh.points.iter().map(|p| (p.name.clone(), p.label)).collect(),
+        modes: out,
+        total_mass,
+        stats: Stats { dofs: mesh.dofs(), equations: neq, factor_entries: chol.entries(), lanczos_vectors: pairs.basis },
+        warnings,
+        buckling: None,
+    })
+}
+
+/// Where a label's result is in a [`StepResult`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Location {
+    Node(usize),
+    Point(usize),
+}
+
+/// The result of one step, as a session keeps it.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+// One per solved step; boxing the larger variant would buy nothing.
+#[allow(clippy::large_enum_variant)]
+pub enum StepResult {
+    Static(StaticResult),
+    Frequency(FrequencyResult),
+    Heat(crate::heat::HeatResult),
+}
+
+impl StepResult {
+    pub fn step(&self) -> &str {
+        match self {
+            StepResult::Static(r) => &r.step,
+            StepResult::Frequency(r) => &r.step,
+            StepResult::Heat(r) => &r.step,
+        }
+    }
+
+    pub fn nodes(&self) -> &[u32] {
+        match self {
+            StepResult::Static(r) => &r.nodes,
+            StepResult::Frequency(r) => &r.nodes,
+            StepResult::Heat(r) => &r.nodes,
+        }
+    }
+
+    /// Where a label's result is: a mesh node (index into [`Self::nodes`]) or a coupled
+    /// reference point (index into the result's reference points).
+    pub fn locate(&self, label: u32) -> Option<Location> {
+        if let Ok(i) = self.nodes().binary_search(&label) {
+            return Some(Location::Node(i));
+        }
+        match self {
+            StepResult::Static(r) => r.reference_points.iter().position(|p| p.label == label),
+            StepResult::Frequency(r) => r.reference_points.iter().position(|p| p.1 == label),
+            StepResult::Heat(_) => None,
+        }
+        .map(Location::Point)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fieldcraft_model::{BoundaryCondition, Directional, Elastic, Formulation, Load, Material, Section, SectionKind, Set, Target, Thermal};
+
+    #[test]
+    fn raised_factor_budget_keeps_the_lanczos_vector_limit() {
+        let neq = Limits::MAX_DOFS;
+        for (entries, expected) in [(400_000_000, 33), (2_000_000_000, 166)] {
+            let limits = Limits { max_factor_entries: entries, ..Limits::default() };
+            let vectors = lanczos_basis(&limits, neq);
+            assert_eq!(vectors, expected);
+            assert!(2 * neq * vectors <= entries);
+            assert_eq!(lanczos_basis(&Limits { max_lanczos_vectors: 7, ..limits }, neq), 7);
+        }
+    }
+
+    fn block() -> Model {
+        let mut model = Model::default();
+        let xyz = [[0., 0., 0.], [1., 0., 0.], [1., 1., 0.], [0., 1., 0.], [0., 0., 1.], [1., 0., 1.], [1., 1., 1.], [0., 1., 1.]];
+        for (label, point) in (1..).zip(xyz) {
+            model.set_node(label, point).unwrap();
+        }
+        model.set_element(1, ElementKind::Hex8, (1..=8).collect()).unwrap();
+        model.add_set("all", Set { elements: vec![1], ..Set::default() }).unwrap();
+        model.add_set("base", Set { nodes: vec![1, 2, 3, 4], ..Set::default() }).unwrap();
+        model.add_set("top", Set { nodes: vec![5, 6, 7, 8], ..Set::default() }).unwrap();
+        model.add_material("Mat", Material { elastic: Some(Elastic::Isotropic { young: 1000.0, poisson: 0.3 }), ..Material::default() }).unwrap();
+        model
+            .add_section(
+                "solid",
+                Section { set: "all".into(), material: "Mat".into(), kind: SectionKind::Solid {}, formulation: Formulation::default() },
+            )
+            .unwrap();
+        model.add_boundary_condition("fixed", BoundaryCondition::Fixed { target: Target::Set("base".into()) }).unwrap();
+        model
+            .add_load("force", Load::Force { target: Target::Set("top".into()), vector: [0.0, 0.0, -1.0], distribution: Default::default() })
+            .unwrap();
+        let mut step = Step::new("Buckle", Procedure::Buckle { modes: 1, shift: None });
+        step.boundary_conditions.insert("fixed".into());
+        step.loads.insert("force".into());
+        model.add_step(step, None).unwrap();
+        model
+    }
+
+    fn preload(model: &Model, limits: &Limits) -> Result<StaticResult> {
+        let resolved = model.resolve()?;
+        let step = model.select_step(Some("Buckle"), |p| matches!(p, Procedure::Buckle { .. }), "buckling")?;
+        let mesh = Mesh::new(model, &resolved, limits.max_dofs)?;
+        static_on(&Setup { model, resolved: &resolved, mesh: &mesh, step }, limits)
+    }
+
+    fn static_reference(model: &Model) -> StaticResult {
+        let mut model = model.clone();
+        let mut step = model.steps()[0].clone();
+        step.procedure = Procedure::Static {};
+        model.replace_step(step).unwrap();
+        solve_static(&model, Some("Buckle"), &Limits::default()).unwrap()
+    }
+
+    #[test]
+    fn buckling_preloads_match_static_with_loads_motion_and_temperature() {
+        for case in 0..3 {
+            let mut model = block();
+            if case == 1 {
+                model
+                    .add_boundary_condition(
+                        "motion",
+                        BoundaryCondition::Displacement { target: Target::Set("top".into()), values: [None, None, Some(-0.01), None, None, None] },
+                    )
+                    .unwrap();
+                model.set_boundary_condition_active("Buckle", "motion", true).unwrap();
+            }
+            if case == 2 {
+                let mut material = model.material("Mat").unwrap().clone();
+                material.thermal = Some(Thermal { expansion: Some(Directional::Isotropic(1e-5)), ..Thermal::default() });
+                model.replace_material("Mat", material).unwrap();
+                model.add_load("warm", Load::Temperature { target: Target::Set("top".into()), value: 40.0 }).unwrap();
+                model.set_load_active("Buckle", "warm", true).unwrap();
+            }
+            let before = model.clone();
+            let expected = static_reference(&model);
+            for threads in [1, 3] {
+                let actual = parallel::with_threads(threads, || preload(&model, &Limits::default())).unwrap();
+                assert_eq!(actual, expected, "case {case}, threads {threads}");
+            }
+            assert_eq!(model, before);
+            assert!(solve_static(&model, Some("Buckle"), &Limits::default()).is_err());
+        }
+    }
+
+    #[test]
+    fn buckling_preload_keeps_original_step_diagnostics() {
+        let mut model = block();
+        model.add_load("heater", Load::HeatSource { set: "all".into(), power: 2.0 }).unwrap();
+        model.set_load_active("Buckle", "heater", true).unwrap();
+        let before = model.clone();
+        let result = crate::solve_buckle(&model, Some("Buckle"), &Limits::default()).unwrap();
+        assert!(result.warnings.iter().any(|w| w.contains("heat load `heater` has no effect in a buckle step")), "{:?}", result.warnings);
+        assert!(!result.warnings.iter().any(|w| w.contains("in a static step")), "{:?}", result.warnings);
+        assert_eq!(model, before);
+    }
+
+    #[test]
+    fn buckling_preload_keeps_limits_and_cancellation() {
+        let model = block();
+        let before = model.clone();
+        for limits in [Limits { max_dofs: 3, ..Limits::default() }, Limits { max_factor_entries: 1, ..Limits::default() }] {
+            assert!(matches!(preload(&model, &limits), Err(Error::Limit(_))));
+            assert!(matches!(crate::solve_buckle(&model, Some("Buckle"), &limits), Err(Error::Limit(_))));
+        }
+        let progress = fieldcraft_model::progress::Progress::new();
+        progress.cancel();
+        fieldcraft_model::progress::scoped(Some(progress), || {
+            for limits in [Limits::default(), Limits { max_factor_entries: 1, ..Limits::default() }] {
+                assert!(matches!(preload(&model, &limits), Err(Error::Model(fieldcraft_model::Error::Cancelled))));
+                assert!(matches!(crate::solve_buckle(&model, Some("Buckle"), &limits), Err(Error::Model(fieldcraft_model::Error::Cancelled))));
+            }
+        });
+        assert_eq!(model, before);
+    }
+}

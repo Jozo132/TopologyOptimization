@@ -1,0 +1,31 @@
+[package]
+name = "solidcraft-topology-optimization"
+version = "0.8.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Topology optimization command plugin for SolidCraft 0.50.0+"
+
+[workspace]
+members = ["compute", "worker", "installer"]
+exclude = ["vendor/fieldcraft", "legacy-hybrid"]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+serde_json = "1"
+fieldcraft-model = { path = "vendor/fieldcraft/crates/model" }
+fieldcraft-solver = { path = "vendor/fieldcraft/crates/solver" }
+fieldcraft-decks = { path = "vendor/fieldcraft/crates/decks" }
+wit-bindgen = "0.57.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+[profile.release.package.topology-compute]
+opt-level = 3
+
+[profile.release.package.topology-worker]
+opt-level = 3

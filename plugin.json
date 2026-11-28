@@ -1,0 +1,1832 @@
+{
+  "id": "topology-optimization",
+  "name": "Topology Optimization",
+  "version": "0.8.0",
+  "description": "Topology optimization and FEA with managed portable GPU/CPU compute and embedded FieldCraft fallback.",
+  "capabilities": [
+    "commands@0.1",
+    "storage@0.1"
+  ],
+  "runtime": {
+    "module": "topology-optimization.wasm",
+    "commands": [
+      "model.edges",
+      "model.faces",
+      "model.mesh",
+      "sketch.create",
+      "sketch.inspect",
+      "sketch.line",
+      "sketch.finish",
+      "solid.extrude",
+      "document.inspect",
+      "timeline.inspect",
+      "timeline.add",
+      "timeline.delete",
+      "browser.visibility",
+      "view.fit",
+      "appearance.assign",
+      "appearance.list",
+      "storage.get",
+      "storage.patch"
+    ],
+    "entries": [
+      {
+        "name": "optimize",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "face"
+          ],
+          "properties": {
+            "backend": {
+              "type": "string",
+              "title": "Optimization engine",
+              "enum": [
+                "auto",
+                "fieldcraft",
+                "native",
+                "legacy"
+              ],
+              "default": "auto",
+              "description": "Automatic uses the GPU/CPU engine managed by Topology Setup. Choose Embedded/FieldCraft for small jobs without Setup. Native explicitly queues a managed-engine job."
+            },
+            "setup_mode": {
+              "type": "string",
+              "title": "Boundary conditions",
+              "default": "saved",
+              "oneOf": [
+                {
+                  "const": "saved",
+                  "title": "Saved fixtures and forces"
+                },
+                {
+                  "const": "quick",
+                  "title": "Legacy quick setup"
+                }
+              ],
+              "description": "Use Add/Edit Fixture and Add/Edit Force to build multiple named items before solving."
+            },
+            "face": {
+              "type": "array",
+              "title": "Design face",
+              "description": "One planar straight-edged plate face for FieldCraft linear static analysis.",
+              "minItems": 1,
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face"
+                ]
+              }
+            },
+            "fixed_edges": {
+              "type": "array",
+              "title": "Fixed edges",
+              "description": "Straight boundary edges where both in-plane displacements are fixed.",
+              "minItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "edge"
+                ]
+              },
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "load_edges": {
+              "type": "array",
+              "title": "Load edges",
+              "description": "Straight boundary edges receiving the total in-plane force.",
+              "minItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "edge"
+                ]
+              },
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "thickness_mm": {
+              "type": "number",
+              "title": "Plate thickness",
+              "default": 3,
+              "minimum": 0.01,
+              "maximum": 100,
+              "unit": "mm"
+            },
+            "youngs_modulus_mpa": {
+              "type": "number",
+              "title": "Young's modulus",
+              "default": 70000,
+              "minimum": 1,
+              "maximum": 10000000,
+              "unit": "MPa"
+            },
+            "poisson_ratio": {
+              "type": "number",
+              "title": "Poisson ratio",
+              "default": 0.33,
+              "minimum": 0.01,
+              "maximum": 0.49
+            },
+            "force_n": {
+              "type": "number",
+              "title": "Total force",
+              "default": 100,
+              "minimum": 0.001,
+              "maximum": 100000000,
+              "unit": "N",
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "force_angle_deg": {
+              "type": "number",
+              "title": "Force angle in face plane",
+              "description": "Degrees in the deterministic face-local frame recorded in job metadata. On a horizontal face, +X follows global X.",
+              "default": -90,
+              "minimum": -360,
+              "maximum": 360,
+              "unit": "deg",
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "elements_x": {
+              "type": "integer",
+              "title": "Elements along X",
+              "default": 16,
+              "minimum": 8,
+              "maximum": 512,
+              "description": "Up to 512 in native mode. Embedded limits remain 4,096 cells in 2D / 1,024 in 3D."
+            },
+            "elements_y": {
+              "type": "integer",
+              "title": "Elements along Y",
+              "default": 8,
+              "minimum": 8,
+              "maximum": 512,
+              "description": "Up to 512 in native mode. Embedded limits remain 4,096 cells in 2D / 1,024 in 3D."
+            },
+            "include_nodal_results": {
+              "type": "boolean",
+              "title": "Include nodal results",
+              "description": "Return node positions, displacements, von Mises stresses and reactions in the command reply. Large results may exceed the reply limit; summary results are always returned.",
+              "default": false
+            },
+            "visualize": {
+              "type": "boolean",
+              "title": "Show results on model",
+              "default": true,
+              "description": "Create coloured result mesh bodies and a labelled scale in the viewport. Undo or Clear FEA results removes them. Disable for the previous JSON-only behaviour."
+            },
+            "result_field": {
+              "type": "string",
+              "title": "Contour field",
+              "default": "von_mises",
+              "enum": [
+                "von_mises",
+                "displacement"
+              ],
+              "description": "Von Mises stress (MPa) or displacement magnitude (mm)."
+            },
+            "deformed": {
+              "type": "boolean",
+              "title": "Show deformed shape",
+              "default": false
+            },
+            "deformation_scale": {
+              "type": "number",
+              "title": "Deformation magnification",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 1000000,
+              "description": "0 automatically magnifies the largest displacement to 10% of the model size. Used when Show deformed shape is on."
+            },
+            "hide_source": {
+              "type": "boolean",
+              "title": "Hide original while showing results",
+              "default": true,
+              "description": "Makes the original fully transparent so it cannot cover the result mesh. Clear FEA results restores its previous body and face appearances."
+            },
+            "show_markers": {
+              "type": "boolean",
+              "title": "Show quick-setup markers",
+              "default": true,
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "volume_fraction": {
+              "type": "number",
+              "title": "Target material fraction",
+              "default": 0.5,
+              "minimum": 0.1,
+              "maximum": 0.9,
+              "description": "Includes solid cells around all loads and fixtures. The final thresholded fraction is reported separately."
+            },
+            "iterations": {
+              "type": "integer",
+              "title": "Maximum density updates",
+              "default": 20,
+              "minimum": 5,
+              "maximum": 50
+            },
+            "filter_radius_elements": {
+              "type": "number",
+              "title": "Sensitivity filter radius (cells)",
+              "default": 1.5,
+              "minimum": 1,
+              "maximum": 4
+            },
+            "density_threshold": {
+              "type": "number",
+              "title": "Remove cells below density",
+              "default": 0.35,
+              "minimum": 0.05,
+              "maximum": 0.95,
+              "description": "An independent full-material FEA verifies the retained cells. Lower this if thresholding disconnects the design."
+            },
+            "convergence_tolerance": {
+              "type": "number",
+              "title": "Density change tolerance",
+              "default": 0.01,
+              "minimum": 0.001,
+              "maximum": 0.1
+            },
+            "native_memory_mib": {
+              "type": "integer",
+              "title": "Native memory budget (MiB)",
+              "default": 4096,
+              "minimum": 128,
+              "maximum": 32768
+            },
+            "native_residual_tolerance": {
+              "type": "number",
+              "title": "Native relative residual tolerance",
+              "default": 1e-07,
+              "minimum": 1e-10,
+              "maximum": 0.1
+            },
+            "native_cg_iterations": {
+              "type": "integer",
+              "title": "Native maximum linear iterations",
+              "default": 500,
+              "minimum": 1,
+              "maximum": 2000
+            }
+          },
+          "x-solidcraft-icon": "icons/optimize_2d.svg"
+        },
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Model"
+          }
+        ]
+      },
+      {
+        "name": "optimize-3d",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "required": [],
+          "properties": {
+            "backend": {
+              "type": "string",
+              "title": "Optimization engine",
+              "enum": [
+                "auto",
+                "fieldcraft",
+                "native",
+                "legacy"
+              ],
+              "default": "auto",
+              "description": "Automatic uses the GPU/CPU engine managed by Topology Setup. Choose Embedded/FieldCraft for small jobs without Setup. Native explicitly queues a managed-engine job."
+            },
+            "setup_mode": {
+              "type": "string",
+              "title": "Boundary conditions",
+              "default": "saved",
+              "oneOf": [
+                {
+                  "const": "saved",
+                  "title": "Saved fixtures and forces"
+                },
+                {
+                  "const": "quick",
+                  "title": "Legacy quick setup"
+                }
+              ],
+              "description": "Use Add/Edit Fixture and Add/Edit Force to build multiple named items before solving."
+            },
+            "fixed_face": {
+              "type": "array",
+              "title": "Bottom support face",
+              "description": "Legacy bottom/top selection; use saved setup for arbitrary faces, fixture types and multiple directions.",
+              "minItems": 1,
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face"
+                ]
+              },
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "load_face": {
+              "type": "array",
+              "title": "Top load face",
+              "description": "Legacy bottom/top selection; use saved setup for arbitrary faces, fixture types and multiple directions.",
+              "minItems": 1,
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face"
+                ]
+              },
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "youngs_modulus_mpa": {
+              "type": "number",
+              "title": "Young's modulus",
+              "default": 70000,
+              "minimum": 1,
+              "maximum": 10000000,
+              "unit": "MPa"
+            },
+            "poisson_ratio": {
+              "type": "number",
+              "title": "Poisson ratio",
+              "default": 0.3,
+              "minimum": 0.01,
+              "maximum": 0.48
+            },
+            "force_n": {
+              "type": "number",
+              "title": "Total downward force",
+              "default": 100,
+              "minimum": 0.001,
+              "maximum": 100000000,
+              "unit": "N",
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "elements_x": {
+              "type": "integer",
+              "title": "Elements along X",
+              "default": 6,
+              "minimum": 3,
+              "maximum": 512,
+              "description": "Up to 512 in native mode. Embedded limits remain 4,096 cells in 2D / 1,024 in 3D."
+            },
+            "elements_y": {
+              "type": "integer",
+              "title": "Elements along Y",
+              "default": 6,
+              "minimum": 3,
+              "maximum": 512,
+              "description": "Up to 512 in native mode. Embedded limits remain 4,096 cells in 2D / 1,024 in 3D."
+            },
+            "elements_z": {
+              "type": "integer",
+              "title": "Elements along Z",
+              "default": 6,
+              "minimum": 3,
+              "maximum": 512,
+              "description": "Up to 512 in native mode. Embedded limits remain 4,096 cells in 2D / 1,024 in 3D."
+            },
+            "include_nodal_results": {
+              "type": "boolean",
+              "title": "Include nodal results",
+              "description": "Return node positions, displacements, von Mises stresses and reactions in the command reply. Large results may exceed the reply limit; summary results are always returned.",
+              "default": false
+            },
+            "visualize": {
+              "type": "boolean",
+              "title": "Show results on model",
+              "default": true,
+              "description": "Create coloured result mesh bodies and a labelled scale in the viewport. Undo or Clear FEA results removes them. Disable for the previous JSON-only behaviour."
+            },
+            "result_field": {
+              "type": "string",
+              "title": "Contour field",
+              "default": "von_mises",
+              "enum": [
+                "von_mises",
+                "displacement"
+              ],
+              "description": "Von Mises stress (MPa) or displacement magnitude (mm)."
+            },
+            "deformed": {
+              "type": "boolean",
+              "title": "Show deformed shape",
+              "default": false
+            },
+            "deformation_scale": {
+              "type": "number",
+              "title": "Deformation magnification",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 1000000,
+              "description": "0 automatically magnifies the largest displacement to 10% of the model size. Used when Show deformed shape is on."
+            },
+            "hide_source": {
+              "type": "boolean",
+              "title": "Hide original while showing results",
+              "default": true,
+              "description": "Makes the original fully transparent so it cannot cover the result mesh. Clear FEA results restores its previous body and face appearances."
+            },
+            "show_markers": {
+              "type": "boolean",
+              "title": "Show quick-setup markers",
+              "default": true,
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "volume_fraction": {
+              "type": "number",
+              "title": "Target material fraction",
+              "default": 0.5,
+              "minimum": 0.1,
+              "maximum": 0.9,
+              "description": "Includes solid cells around all loads and fixtures. The final thresholded fraction is reported separately."
+            },
+            "iterations": {
+              "type": "integer",
+              "title": "Maximum density updates",
+              "default": 20,
+              "minimum": 5,
+              "maximum": 50
+            },
+            "filter_radius_elements": {
+              "type": "number",
+              "title": "Sensitivity filter radius (cells)",
+              "default": 1.5,
+              "minimum": 1,
+              "maximum": 4
+            },
+            "density_threshold": {
+              "type": "number",
+              "title": "Remove cells below density",
+              "default": 0.35,
+              "minimum": 0.05,
+              "maximum": 0.95,
+              "description": "An independent full-material FEA verifies the retained cells. Lower this if thresholding disconnects the design."
+            },
+            "convergence_tolerance": {
+              "type": "number",
+              "title": "Density change tolerance",
+              "default": 0.01,
+              "minimum": 0.001,
+              "maximum": 0.1
+            },
+            "native_memory_mib": {
+              "type": "integer",
+              "title": "Native memory budget (MiB)",
+              "default": 4096,
+              "minimum": 128,
+              "maximum": 32768
+            },
+            "native_residual_tolerance": {
+              "type": "number",
+              "title": "Native relative residual tolerance",
+              "default": 1e-07,
+              "minimum": 1e-10,
+              "maximum": 0.1
+            },
+            "native_cg_iterations": {
+              "type": "integer",
+              "title": "Native maximum linear iterations",
+              "default": 500,
+              "minimum": 1,
+              "maximum": 2000
+            }
+          },
+          "x-solidcraft-icon": "icons/optimize_3d.svg"
+        },
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Model"
+          }
+        ]
+      },
+      {
+        "name": "fieldcraft-2d",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "face"
+          ],
+          "properties": {
+            "compute_backend": {
+              "type": "string",
+              "title": "Compute backend",
+              "enum": [
+                "auto",
+                "embedded",
+                "native"
+              ],
+              "default": "auto",
+              "description": "Automatic uses the GPU/CPU engine managed by Topology Setup. Choose Embedded/FieldCraft for small jobs without Setup. Native explicitly queues a managed-engine job."
+            },
+            "analysis_mode": {
+              "type": "string",
+              "title": "Operation",
+              "enum": [
+                "analyze",
+                "optimize"
+              ],
+              "default": "analyze",
+              "description": "Optimize repeatedly solves FieldCraft FEA and updates material density, then removes cells and verifies the retained mesh."
+            },
+            "setup_mode": {
+              "type": "string",
+              "title": "Boundary conditions",
+              "default": "saved",
+              "oneOf": [
+                {
+                  "const": "saved",
+                  "title": "Saved fixtures and forces"
+                },
+                {
+                  "const": "quick",
+                  "title": "Legacy quick setup"
+                }
+              ],
+              "description": "Use Add/Edit Fixture and Add/Edit Force to build multiple named items before solving."
+            },
+            "face": {
+              "type": "array",
+              "title": "Design face",
+              "description": "One planar straight-edged plate face for FieldCraft linear static analysis.",
+              "minItems": 1,
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face"
+                ]
+              }
+            },
+            "fixed_edges": {
+              "type": "array",
+              "title": "Fixed edges",
+              "description": "Straight boundary edges where both in-plane displacements are fixed.",
+              "minItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "edge"
+                ]
+              },
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "load_edges": {
+              "type": "array",
+              "title": "Load edges",
+              "description": "Straight boundary edges receiving the total in-plane force.",
+              "minItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "edge"
+                ]
+              },
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "thickness_mm": {
+              "type": "number",
+              "title": "Plate thickness",
+              "default": 3,
+              "minimum": 0.01,
+              "maximum": 100,
+              "unit": "mm"
+            },
+            "youngs_modulus_mpa": {
+              "type": "number",
+              "title": "Young's modulus",
+              "default": 70000,
+              "minimum": 1,
+              "maximum": 10000000,
+              "unit": "MPa"
+            },
+            "poisson_ratio": {
+              "type": "number",
+              "title": "Poisson ratio",
+              "default": 0.33,
+              "minimum": 0.01,
+              "maximum": 0.49
+            },
+            "force_n": {
+              "type": "number",
+              "title": "Total force",
+              "default": 100,
+              "minimum": 0.001,
+              "maximum": 100000000,
+              "unit": "N",
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "force_angle_deg": {
+              "type": "number",
+              "title": "Force angle in face plane",
+              "description": "Degrees in the deterministic face-local frame recorded in job metadata. On a horizontal face, +X follows global X.",
+              "default": -90,
+              "minimum": -360,
+              "maximum": 360,
+              "unit": "deg",
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "elements_x": {
+              "type": "integer",
+              "title": "Elements along X",
+              "default": 32,
+              "minimum": 8,
+              "maximum": 512,
+              "description": "Up to 512 in native mode. Embedded limits remain 4,096 cells in 2D / 1,024 in 3D."
+            },
+            "elements_y": {
+              "type": "integer",
+              "title": "Elements along Y",
+              "default": 20,
+              "minimum": 8,
+              "maximum": 512,
+              "description": "Up to 512 in native mode. Embedded limits remain 4,096 cells in 2D / 1,024 in 3D."
+            },
+            "include_nodal_results": {
+              "type": "boolean",
+              "title": "Include nodal results",
+              "description": "Return node positions, displacements, von Mises stresses and reactions in the command reply. Large results may exceed the reply limit; summary results are always returned.",
+              "default": false
+            },
+            "visualize": {
+              "type": "boolean",
+              "title": "Show results on model",
+              "default": true,
+              "description": "Create coloured result mesh bodies and a labelled scale in the viewport. Undo or Clear FEA results removes them. Disable for the previous JSON-only behaviour."
+            },
+            "result_field": {
+              "type": "string",
+              "title": "Contour field",
+              "default": "von_mises",
+              "enum": [
+                "von_mises",
+                "displacement"
+              ],
+              "description": "Von Mises stress (MPa) or displacement magnitude (mm)."
+            },
+            "deformed": {
+              "type": "boolean",
+              "title": "Show deformed shape",
+              "default": false
+            },
+            "deformation_scale": {
+              "type": "number",
+              "title": "Deformation magnification",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 1000000,
+              "description": "0 automatically magnifies the largest displacement to 10% of the model size. Used when Show deformed shape is on."
+            },
+            "hide_source": {
+              "type": "boolean",
+              "title": "Hide original while showing results",
+              "default": true,
+              "description": "Makes the original fully transparent so it cannot cover the result mesh. Clear FEA results restores its previous body and face appearances."
+            },
+            "show_markers": {
+              "type": "boolean",
+              "title": "Show quick-setup markers",
+              "default": true,
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "volume_fraction": {
+              "type": "number",
+              "title": "Target material fraction",
+              "default": 0.5,
+              "minimum": 0.1,
+              "maximum": 0.9,
+              "description": "Includes solid cells around all loads and fixtures. The final thresholded fraction is reported separately.",
+              "x-solidcraft-visible-when": {
+                "field": "analysis_mode",
+                "eq": "optimize"
+              }
+            },
+            "iterations": {
+              "type": "integer",
+              "title": "Maximum density updates",
+              "default": 20,
+              "minimum": 5,
+              "maximum": 50,
+              "x-solidcraft-visible-when": {
+                "field": "analysis_mode",
+                "eq": "optimize"
+              }
+            },
+            "filter_radius_elements": {
+              "type": "number",
+              "title": "Sensitivity filter radius (cells)",
+              "default": 1.5,
+              "minimum": 1,
+              "maximum": 4,
+              "x-solidcraft-visible-when": {
+                "field": "analysis_mode",
+                "eq": "optimize"
+              }
+            },
+            "density_threshold": {
+              "type": "number",
+              "title": "Remove cells below density",
+              "default": 0.35,
+              "minimum": 0.05,
+              "maximum": 0.95,
+              "description": "An independent full-material FEA verifies the retained cells. Lower this if thresholding disconnects the design.",
+              "x-solidcraft-visible-when": {
+                "field": "analysis_mode",
+                "eq": "optimize"
+              }
+            },
+            "convergence_tolerance": {
+              "type": "number",
+              "title": "Density change tolerance",
+              "default": 0.01,
+              "minimum": 0.001,
+              "maximum": 0.1,
+              "x-solidcraft-visible-when": {
+                "field": "analysis_mode",
+                "eq": "optimize"
+              }
+            },
+            "native_memory_mib": {
+              "type": "integer",
+              "title": "Native memory budget (MiB)",
+              "default": 4096,
+              "minimum": 128,
+              "maximum": 32768
+            },
+            "native_residual_tolerance": {
+              "type": "number",
+              "title": "Native relative residual tolerance",
+              "default": 1e-07,
+              "minimum": 1e-10,
+              "maximum": 0.1
+            },
+            "native_cg_iterations": {
+              "type": "integer",
+              "title": "Native maximum linear iterations",
+              "default": 500,
+              "minimum": 1,
+              "maximum": 2000
+            }
+          },
+          "x-solidcraft-icon": "icons/analyze_2d.svg"
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "FieldCraft FEA 2D"
+          },
+          {
+            "kind": "ribbon",
+            "name": "FEA 2D"
+          }
+        ]
+      },
+      {
+        "name": "fieldcraft-3d",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "required": [],
+          "properties": {
+            "compute_backend": {
+              "type": "string",
+              "title": "Compute backend",
+              "enum": [
+                "auto",
+                "embedded",
+                "native"
+              ],
+              "default": "auto",
+              "description": "Automatic uses the GPU/CPU engine managed by Topology Setup. Choose Embedded/FieldCraft for small jobs without Setup. Native explicitly queues a managed-engine job."
+            },
+            "analysis_mode": {
+              "type": "string",
+              "title": "Operation",
+              "enum": [
+                "analyze",
+                "optimize"
+              ],
+              "default": "analyze",
+              "description": "Optimize repeatedly solves FieldCraft FEA and updates material density, then removes cells and verifies the retained mesh."
+            },
+            "setup_mode": {
+              "type": "string",
+              "title": "Boundary conditions",
+              "default": "saved",
+              "oneOf": [
+                {
+                  "const": "saved",
+                  "title": "Saved fixtures and forces"
+                },
+                {
+                  "const": "quick",
+                  "title": "Legacy quick setup"
+                }
+              ],
+              "description": "Use Add/Edit Fixture and Add/Edit Force to build multiple named items before solving."
+            },
+            "fixed_face": {
+              "type": "array",
+              "title": "Bottom support face",
+              "description": "Legacy bottom/top selection; use saved setup for arbitrary faces, fixture types and multiple directions.",
+              "minItems": 1,
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face"
+                ]
+              },
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "load_face": {
+              "type": "array",
+              "title": "Top load face",
+              "description": "Legacy bottom/top selection; use saved setup for arbitrary faces, fixture types and multiple directions.",
+              "minItems": 1,
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face"
+                ]
+              },
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "youngs_modulus_mpa": {
+              "type": "number",
+              "title": "Young's modulus",
+              "default": 70000,
+              "minimum": 1,
+              "maximum": 10000000,
+              "unit": "MPa"
+            },
+            "poisson_ratio": {
+              "type": "number",
+              "title": "Poisson ratio",
+              "default": 0.3,
+              "minimum": 0.01,
+              "maximum": 0.48
+            },
+            "force_n": {
+              "type": "number",
+              "title": "Total downward force",
+              "default": 100,
+              "minimum": 0.001,
+              "maximum": 100000000,
+              "unit": "N",
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "elements_x": {
+              "type": "integer",
+              "title": "Elements along X",
+              "default": 10,
+              "minimum": 3,
+              "maximum": 512,
+              "description": "Up to 512 in native mode. Embedded limits remain 4,096 cells in 2D / 1,024 in 3D."
+            },
+            "elements_y": {
+              "type": "integer",
+              "title": "Elements along Y",
+              "default": 10,
+              "minimum": 3,
+              "maximum": 512,
+              "description": "Up to 512 in native mode. Embedded limits remain 4,096 cells in 2D / 1,024 in 3D."
+            },
+            "elements_z": {
+              "type": "integer",
+              "title": "Elements along Z",
+              "default": 10,
+              "minimum": 3,
+              "maximum": 512,
+              "description": "Up to 512 in native mode. Embedded limits remain 4,096 cells in 2D / 1,024 in 3D."
+            },
+            "include_nodal_results": {
+              "type": "boolean",
+              "title": "Include nodal results",
+              "description": "Return node positions, displacements, von Mises stresses and reactions in the command reply. Large results may exceed the reply limit; summary results are always returned.",
+              "default": false
+            },
+            "visualize": {
+              "type": "boolean",
+              "title": "Show results on model",
+              "default": true,
+              "description": "Create coloured result mesh bodies and a labelled scale in the viewport. Undo or Clear FEA results removes them. Disable for the previous JSON-only behaviour."
+            },
+            "result_field": {
+              "type": "string",
+              "title": "Contour field",
+              "default": "von_mises",
+              "enum": [
+                "von_mises",
+                "displacement"
+              ],
+              "description": "Von Mises stress (MPa) or displacement magnitude (mm)."
+            },
+            "deformed": {
+              "type": "boolean",
+              "title": "Show deformed shape",
+              "default": false
+            },
+            "deformation_scale": {
+              "type": "number",
+              "title": "Deformation magnification",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 1000000,
+              "description": "0 automatically magnifies the largest displacement to 10% of the model size. Used when Show deformed shape is on."
+            },
+            "hide_source": {
+              "type": "boolean",
+              "title": "Hide original while showing results",
+              "default": true,
+              "description": "Makes the original fully transparent so it cannot cover the result mesh. Clear FEA results restores its previous body and face appearances."
+            },
+            "show_markers": {
+              "type": "boolean",
+              "title": "Show quick-setup markers",
+              "default": true,
+              "x-solidcraft-visible-when": {
+                "field": "setup_mode",
+                "in": [
+                  "quick"
+                ]
+              }
+            },
+            "volume_fraction": {
+              "type": "number",
+              "title": "Target material fraction",
+              "default": 0.5,
+              "minimum": 0.1,
+              "maximum": 0.9,
+              "description": "Includes solid cells around all loads and fixtures. The final thresholded fraction is reported separately.",
+              "x-solidcraft-visible-when": {
+                "field": "analysis_mode",
+                "eq": "optimize"
+              }
+            },
+            "iterations": {
+              "type": "integer",
+              "title": "Maximum density updates",
+              "default": 20,
+              "minimum": 5,
+              "maximum": 50,
+              "x-solidcraft-visible-when": {
+                "field": "analysis_mode",
+                "eq": "optimize"
+              }
+            },
+            "filter_radius_elements": {
+              "type": "number",
+              "title": "Sensitivity filter radius (cells)",
+              "default": 1.5,
+              "minimum": 1,
+              "maximum": 4,
+              "x-solidcraft-visible-when": {
+                "field": "analysis_mode",
+                "eq": "optimize"
+              }
+            },
+            "density_threshold": {
+              "type": "number",
+              "title": "Remove cells below density",
+              "default": 0.35,
+              "minimum": 0.05,
+              "maximum": 0.95,
+              "description": "An independent full-material FEA verifies the retained cells. Lower this if thresholding disconnects the design.",
+              "x-solidcraft-visible-when": {
+                "field": "analysis_mode",
+                "eq": "optimize"
+              }
+            },
+            "convergence_tolerance": {
+              "type": "number",
+              "title": "Density change tolerance",
+              "default": 0.01,
+              "minimum": 0.001,
+              "maximum": 0.1,
+              "x-solidcraft-visible-when": {
+                "field": "analysis_mode",
+                "eq": "optimize"
+              }
+            },
+            "native_memory_mib": {
+              "type": "integer",
+              "title": "Native memory budget (MiB)",
+              "default": 4096,
+              "minimum": 128,
+              "maximum": 32768
+            },
+            "native_residual_tolerance": {
+              "type": "number",
+              "title": "Native relative residual tolerance",
+              "default": 1e-07,
+              "minimum": 1e-10,
+              "maximum": 0.1
+            },
+            "native_cg_iterations": {
+              "type": "integer",
+              "title": "Native maximum linear iterations",
+              "default": 500,
+              "minimum": 1,
+              "maximum": 2000
+            }
+          },
+          "x-solidcraft-icon": "icons/analyze_3d.svg"
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "FieldCraft FEA 3D"
+          },
+          {
+            "kind": "ribbon",
+            "name": "FEA 3D"
+          }
+        ]
+      },
+      {
+        "name": "clear-results",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "x-solidcraft-icon": "icons/clear_results.svg"
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Clear FEA results"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Clear FEA results"
+          }
+        ]
+      },
+      {
+        "name": "add-fixture",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "locations": {
+              "type": "array",
+              "title": "Locations",
+              "description": "Pick multiple faces, edges or sketch points on one design body. Picked regions share this item's settings.",
+              "maxItems": 64,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face",
+                  "edge",
+                  "sketch_point"
+                ]
+              },
+              "x-solidcraft-visible-when": {
+                "field": "placement",
+                "in": [
+                  "region",
+                  "points"
+                ]
+              }
+            },
+            "placement": {
+              "type": "string",
+              "title": "Apply at",
+              "default": "region",
+              "oneOf": [
+                {
+                  "const": "region",
+                  "title": "Picked regions"
+                },
+                {
+                  "const": "points",
+                  "title": "Each picked point"
+                },
+                {
+                  "const": "coordinates",
+                  "title": "XYZ point"
+                }
+              ],
+              "description": "Regions distribute across the selected faces/edges. Point picks use their clicked position or sketch point. XYZ adds one point per item; add further named items for more coordinates."
+            },
+            "design_body": {
+              "type": "array",
+              "title": "Design body (for point-only setup)",
+              "description": "Optional for face/edge picks. For XYZ or sketch points, pick the body once; later items reuse the saved body.",
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "body"
+                ]
+              }
+            },
+            "name": {
+              "type": "string",
+              "title": "Name (blank adds a new item)",
+              "maxLength": 48,
+              "default": "",
+              "description": "An existing name replaces that complete item. Use a different or blank name to add another."
+            },
+            "point_x_mm": {
+              "type": "number",
+              "title": "Point X",
+              "default": 0,
+              "minimum": -1000000,
+              "maximum": 1000000,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "placement",
+                "in": [
+                  "coordinates"
+                ]
+              }
+            },
+            "point_y_mm": {
+              "type": "number",
+              "title": "Point Y",
+              "default": 0,
+              "minimum": -1000000,
+              "maximum": 1000000,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "placement",
+                "in": [
+                  "coordinates"
+                ]
+              }
+            },
+            "point_z_mm": {
+              "type": "number",
+              "title": "Point Z",
+              "default": 0,
+              "minimum": -1000000,
+              "maximum": 1000000,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "placement",
+                "in": [
+                  "coordinates"
+                ]
+              }
+            },
+            "symbol_size_mm": {
+              "type": "number",
+              "title": "Marker size (0 = automatic)",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 1000000,
+              "unit": "mm"
+            },
+            "fixture_type": {
+              "type": "string",
+              "title": "Fixture type",
+              "default": "fixed",
+              "oneOf": [
+                {
+                  "const": "fixed",
+                  "title": "Fixed translations"
+                },
+                {
+                  "const": "roller-x",
+                  "title": "Roller: hold X"
+                },
+                {
+                  "const": "roller-y",
+                  "title": "Roller: hold Y"
+                },
+                {
+                  "const": "roller-z",
+                  "title": "Roller: hold Z"
+                },
+                {
+                  "const": "roller-normal",
+                  "title": "Roller: face normal"
+                },
+                {
+                  "const": "custom",
+                  "title": "Custom restrained axes"
+                },
+                {
+                  "const": "displacement",
+                  "title": "Prescribed displacement"
+                }
+              ],
+              "description": "Solid elements have no rotational node degrees of freedom. Fixed holds all translations; rollers hold only their stated direction."
+            },
+            "hold_x": {
+              "type": "boolean",
+              "title": "Restrain X",
+              "default": true,
+              "x-solidcraft-visible-when": {
+                "field": "fixture_type",
+                "in": [
+                  "custom",
+                  "displacement"
+                ]
+              }
+            },
+            "hold_y": {
+              "type": "boolean",
+              "title": "Restrain Y",
+              "default": true,
+              "x-solidcraft-visible-when": {
+                "field": "fixture_type",
+                "in": [
+                  "custom",
+                  "displacement"
+                ]
+              }
+            },
+            "hold_z": {
+              "type": "boolean",
+              "title": "Restrain Z",
+              "default": true,
+              "x-solidcraft-visible-when": {
+                "field": "fixture_type",
+                "in": [
+                  "custom",
+                  "displacement"
+                ]
+              }
+            },
+            "displacement_x_mm": {
+              "type": "number",
+              "title": "Prescribed X",
+              "default": 0,
+              "minimum": -1000000,
+              "maximum": 1000000,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "fixture_type",
+                "in": [
+                  "displacement"
+                ]
+              }
+            },
+            "displacement_y_mm": {
+              "type": "number",
+              "title": "Prescribed Y",
+              "default": 0,
+              "minimum": -1000000,
+              "maximum": 1000000,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "fixture_type",
+                "in": [
+                  "displacement"
+                ]
+              }
+            },
+            "displacement_z_mm": {
+              "type": "number",
+              "title": "Prescribed Z",
+              "default": 0,
+              "minimum": -1000000,
+              "maximum": 1000000,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "fixture_type",
+                "in": [
+                  "displacement"
+                ]
+              }
+            }
+          },
+          "x-solidcraft-icon": "icons/fixture.svg"
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Add/Edit Fixture"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Add/Edit Fixture"
+          }
+        ]
+      },
+      {
+        "name": "add-force",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "locations": {
+              "type": "array",
+              "title": "Locations",
+              "description": "Pick multiple faces, edges or sketch points on one design body. Picked regions share this item's settings.",
+              "maxItems": 64,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face",
+                  "edge",
+                  "sketch_point"
+                ]
+              },
+              "x-solidcraft-visible-when": {
+                "field": "placement",
+                "in": [
+                  "region",
+                  "points"
+                ]
+              }
+            },
+            "placement": {
+              "type": "string",
+              "title": "Apply at",
+              "default": "region",
+              "oneOf": [
+                {
+                  "const": "region",
+                  "title": "Picked regions"
+                },
+                {
+                  "const": "points",
+                  "title": "Each picked point"
+                },
+                {
+                  "const": "coordinates",
+                  "title": "XYZ point"
+                }
+              ],
+              "description": "Regions distribute across the selected faces/edges. Point picks use their clicked position or sketch point. XYZ adds one point per item; add further named items for more coordinates."
+            },
+            "design_body": {
+              "type": "array",
+              "title": "Design body (for point-only setup)",
+              "description": "Optional for face/edge picks. For XYZ or sketch points, pick the body once; later items reuse the saved body.",
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "body"
+                ]
+              }
+            },
+            "name": {
+              "type": "string",
+              "title": "Name (blank adds a new item)",
+              "maxLength": 48,
+              "default": "",
+              "description": "An existing name replaces that complete item. Use a different or blank name to add another."
+            },
+            "point_x_mm": {
+              "type": "number",
+              "title": "Point X",
+              "default": 0,
+              "minimum": -1000000,
+              "maximum": 1000000,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "placement",
+                "in": [
+                  "coordinates"
+                ]
+              }
+            },
+            "point_y_mm": {
+              "type": "number",
+              "title": "Point Y",
+              "default": 0,
+              "minimum": -1000000,
+              "maximum": 1000000,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "placement",
+                "in": [
+                  "coordinates"
+                ]
+              }
+            },
+            "point_z_mm": {
+              "type": "number",
+              "title": "Point Z",
+              "default": 0,
+              "minimum": -1000000,
+              "maximum": 1000000,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "placement",
+                "in": [
+                  "coordinates"
+                ]
+              }
+            },
+            "symbol_size_mm": {
+              "type": "number",
+              "title": "Marker size (0 = automatic)",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 1000000,
+              "unit": "mm"
+            },
+            "direction": {
+              "type": "string",
+              "title": "Force direction",
+              "default": "angles",
+              "oneOf": [
+                {
+                  "const": "angles",
+                  "title": "Magnitude and angles"
+                },
+                {
+                  "const": "components",
+                  "title": "XYZ components"
+                }
+              ],
+              "description": "All forces and fixtures use design X/Y/Z axes. For a 2D analysis, the force must lie in the selected face plane."
+            },
+            "force_n": {
+              "type": "number",
+              "title": "Force magnitude",
+              "default": 100,
+              "minimum": 1e-06,
+              "maximum": 100000000,
+              "unit": "N",
+              "x-solidcraft-visible-when": {
+                "field": "direction",
+                "in": [
+                  "angles"
+                ]
+              }
+            },
+            "azimuth_deg": {
+              "type": "number",
+              "title": "Azimuth in XY",
+              "default": 0,
+              "minimum": -360,
+              "maximum": 360,
+              "unit": "deg",
+              "x-solidcraft-visible-when": {
+                "field": "direction",
+                "in": [
+                  "angles"
+                ]
+              }
+            },
+            "elevation_deg": {
+              "type": "number",
+              "title": "Elevation from XY",
+              "default": -90,
+              "minimum": -90,
+              "maximum": 90,
+              "unit": "deg",
+              "x-solidcraft-visible-when": {
+                "field": "direction",
+                "in": [
+                  "angles"
+                ]
+              }
+            },
+            "force_x_n": {
+              "type": "number",
+              "title": "Force X",
+              "default": 0,
+              "minimum": -100000000,
+              "maximum": 100000000,
+              "unit": "N",
+              "x-solidcraft-visible-when": {
+                "field": "direction",
+                "in": [
+                  "components"
+                ]
+              }
+            },
+            "force_y_n": {
+              "type": "number",
+              "title": "Force Y",
+              "default": 0,
+              "minimum": -100000000,
+              "maximum": 100000000,
+              "unit": "N",
+              "x-solidcraft-visible-when": {
+                "field": "direction",
+                "in": [
+                  "components"
+                ]
+              }
+            },
+            "force_z_n": {
+              "type": "number",
+              "title": "Force Z",
+              "default": -100,
+              "minimum": -100000000,
+              "maximum": 100000000,
+              "unit": "N",
+              "x-solidcraft-visible-when": {
+                "field": "direction",
+                "in": [
+                  "components"
+                ]
+              }
+            },
+            "distribution": {
+              "type": "string",
+              "title": "Force amount applies to",
+              "default": "total",
+              "oneOf": [
+                {
+                  "const": "total",
+                  "title": "Total across all picks"
+                },
+                {
+                  "const": "per_location",
+                  "title": "Each picked location"
+                }
+              ],
+              "description": "Total splits one resultant across unique selected mesh nodes. Each location applies the full vector separately at every selected face, edge or point."
+            }
+          },
+          "x-solidcraft-icon": "icons/force.svg"
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Add/Edit Force"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Add/Edit Force"
+          }
+        ]
+      },
+      {
+        "name": "remove-condition",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "title": "Item name",
+              "maxLength": 48,
+              "default": ""
+            }
+          },
+          "x-solidcraft-icon": "icons/remove.svg"
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Remove Fixture/Force"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Remove Fixture/Force"
+          }
+        ]
+      },
+      {
+        "name": "show-setup",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "x-solidcraft-icon": "icons/markers.svg"
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Refresh Setup Markers"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Refresh Setup Markers"
+          }
+        ]
+      },
+      {
+        "name": "clear-setup",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "x-solidcraft-icon": "icons/clear_setup.svg"
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Clear FEA Setup"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Clear FEA Setup"
+          }
+        ]
+      },
+      {
+        "name": "native-status",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "job_id": {
+              "type": "string",
+              "title": "Job name",
+              "default": "",
+              "description": "Leave blank for the most recently queued job in this design."
+            }
+          },
+          "x-solidcraft-icon": "icons/markers.svg"
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Native job status"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Native job status"
+          }
+        ]
+      },
+      {
+        "name": "native-import",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "job_id": {
+              "type": "string",
+              "title": "Job name",
+              "default": "",
+              "description": "Leave blank for the most recently queued job in this design."
+            },
+            "hide_source": {
+              "type": "boolean",
+              "title": "Hide original while showing results",
+              "default": true
+            }
+          },
+          "x-solidcraft-icon": "icons/analyze_3d.svg"
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Import native results"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Import native results"
+          }
+        ]
+      },
+      {
+        "name": "native-cancel",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "job_id": {
+              "type": "string",
+              "title": "Job name",
+              "default": "",
+              "description": "Leave blank for the most recently queued job in this design."
+            }
+          },
+          "x-solidcraft-icon": "icons/remove.svg"
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Cancel native job"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Cancel native job"
+          }
+        ]
+      },
+      {
+        "name": "native-clear-history",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "x-solidcraft-icon": "icons/clear_setup.svg"
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Forget completed native jobs"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Forget completed native jobs"
+          }
+        ]
+      }
+    ],
+    "limits": {
+      "fuel": 500000000000,
+      "memory_mib": 128,
+      "deadline_ms": 30000,
+      "stack_kib": 1024
+    },
+    "data_format": 1,
+    "permissions": {
+      "files": [
+        {
+          "name": "compute",
+          "read": true,
+          "write": true
+        }
+      ]
+    }
+  }
+}

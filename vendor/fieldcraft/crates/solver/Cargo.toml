@@ -1,0 +1,17 @@
+[package]
+name = "fieldcraft-solver"
+description = "FieldCraft's implicit solver: assembly, boundary conditions, sparse Cholesky, linear static and frequency analysis"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+fieldcraft-model = { workspace = true }
+fieldcraft-fem = { workspace = true }
+fieldcraft-parallel = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+

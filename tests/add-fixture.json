@@ -1,0 +1,26 @@
+{
+  "entry": "add-fixture",
+  "design": "fixtures/cube-10mm.json",
+  "params": {
+    "locations": [
+      {
+        "type": "face",
+        "body": "Cube",
+        "index": 2,
+        "point": [
+          0.0,
+          7.0710678118654755,
+          2.9289321881345245
+        ]
+      }
+    ],
+    "name": "Left support",
+    "fixture_type": "fixed",
+    "placement": "region"
+  },
+  "expect": {
+    "model": {
+      "body_count": 2
+    }
+  }
+}

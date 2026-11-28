@@ -1,0 +1,27 @@
+{
+  "milliseconds": {
+    "before": [
+      4614.563,
+      4515.759,
+      4585.484
+    ],
+    "after": [
+      2375.699,
+      2423.056,
+      2432.323
+    ]
+  },
+  "median_ms": {
+    "before": 4585.484,
+    "after": 2423.056
+  },
+  "max_density_difference": 2.088366146679732e-10,
+  "retained_cells": 1596,
+  "removed_cells": 904,
+  "verified_compliance_n_mm": 1.6399119674603697,
+  "force_imbalance_n": [
+    1.739665669172419e-11,
+    2.921041186709772e-10,
+    0.0
+  ]
+}

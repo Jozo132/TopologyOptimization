@@ -1,303 +1,293 @@
-# Topology Optimization Web App
+# Topology Optimization for SolidCraft
 
-A high-performance web-based topology optimization application powered by AssemblyScript WASM and GPU acceleration (WebGPU / WebGL2). Features multiple solvers, real-time 3D preview, and a guided 6-step workflow — all with zero external dependencies.
+Rust plugin for **SolidCraft 0.50.0+**, version **0.8.0**, with a managed GPU/CPU
+compute engine. SolidCraft and FieldCraft do not need to be built from source.
 
-**[Try it out on GitHub Pages](https://jozo132.github.io/TopologyOptimization)**
+## Install and use
 
-## Features
+Open your installed SolidCraft app, open **Topology Setup**, and click **Install / Update**.
+The setup program contains the plugin and compute engine. It chooses a private user-data
+folder, installs the plugin through SolidCraft's authenticated local API, approves
+that plugin's access to the managed folder, and starts the engine. No terminal,
+manual extraction or invented exchange-folder path is part of this workflow.
 
-- 🚀 **6-Step Guided Workflow**: Get Started → Import → Preview → Material → Manufacturing → Solve & Export
-- 🎨 **3D Visualization**: Real-time 3D rendering using Canvas 2D with interactive controls
-- 🔧 **SIMP Algorithm**: Solid Isotropic Material with Penalization
-- 🎯 **Full 3D Optimization**: True 3D FEA with 8-node hexahedral elements
-- 📦 **STL Support**: Import and export STL files
-- 📐 **STEP Support**: Import STEP files (AP203 and AP214 protocols)
-- 🎯 **Template Models**: Quick start with cantilever beam, bridge, or cube test templates
-- 💾 **Export Options**: Download optimized STL or JSON data
-- ⚡ **Web Worker Optimization**: Runs optimization in a background thread, keeping the UI responsive
-- ⚡ **WASM Acceleration**: High-performance AssemblyScript WASM module for matrix operations with automatic fallback to pure JS
-- 🖥️ **GPU Acceleration**: WebGL2 GPGPU and WebGPU compute shader APIs for large-scale matrix operations
-- ❌ **Cancellable Optimization**: Cancel a running optimization at any point
-- 🔬 **Adaptive Mesh**: Dynamically refines mesh resolution in high-force / high-energy regions
-- 🔺 **Triangle Mesh Rendering**: Displays elements as proper triangulated mesh, not just squares
-- 🎚️ **Min Cross-Section Control**: Optional minimum feature size enforcement
-- 📊 **Performance Benchmarking**: Real-time timing metrics and benchmark history tracking
-- 🏁 **Baseline Comparisons**: Compare optimization performance against baseline cube pyramid benchmark
+Leave **Compute backend / Optimization engine** on **Automatic**. This delegates to the managed engine, which chooses GPU compute for larger jobs and CPU for small jobs or
+when GPU compute is unavailable. The completed result reports the device actually
+used. Automatic result import is enabled in Setup; it only imports the latest job
+for the matching open design and rechecks geometry and fixture/load fingerprints.
+Turn it off to use **Native job status** and **Import native results** manually.
 
-## Technology Stack
+Setup offers **Start the engine automatically when I sign in**, **GPU required**,
+and **CPU** options. Reopen Setup to update, inspect the managed location or stop
+the engine. GPU-required mode returns a clear error if the device or solve cannot
+meet the requirements; Automatic can fall back to the CPU.
 
-- **HTML5/CSS3**: Modern, responsive UI with guided step-by-step workflow
-- **Vanilla JavaScript**: No frameworks, pure ES6 modules
-- **Web Workers**: Background thread for heavy computation
-- **WebAssembly (WASM)**: High-performance matrix operations via AssemblyScript (5-15x faster CG solver)
-- **WebGPU Compute**: Native compute shaders for modern GPU acceleration
-- **WebGL2 GPGPU**: Render-to-texture compute fallback for GPU-accelerated matrix ops
-- **Canvas 2D**: Interactive 3D visualization with no external dependencies
-- **SIMP Algorithm**: Industry-standard topology optimization with multiple solver backends
+Native code and original WGSL compute shaders use **wgpu**: Vulkan on Linux,
+DirectX 12 on Windows and Metal on macOS. One Rust implementation supports those
+platforms; installers are built separately for each OS/architecture. The local
+Linux build and RTX 5060 Ti have been tested. Windows/macOS packaging must pass
+the native build matrix before those artifacts can be considered verified.
+Packages are unsigned (macOS bundles use ad-hoc signing), not notarized.
 
-## New in This Version
+The Wasm-only `dist/topology-optimization-0.8.0.zip` also works without Setup for
+small embedded analyses. Install it in **Preferences > Plugins > Install plugin…**.
+Choose **Embedded** (or **FieldCraft** in optimization) explicitly in this standalone mode. Its embedded solver retains the limits below. Advanced worker commands and protocol
+are in [native-compute.md](docs/native-compute.md).
 
-### 📊 Performance Benchmarking System
-- **Real-time Metrics**: Live display of iteration time, average time, and elapsed time during optimization
-- **Benchmark History**: Automatic tracking of optimization performance in local storage
-- **Baseline Comparisons**: Compare current runs against the baseline cube pyramid benchmark
-- **Engine Indicators**: Visual badges showing whether WASM or pure JS is being used
-- **Performance Tracking**: See iteration throughput and timing improvements over multiple runs
+See the [updated SolidCraft API audit](docs/solidcraft-plugin-audit.md) for new workspace, panel and settings capabilities.
 
-### 🎯 True 3D Optimization
-- Full 3D finite element analysis with 8-node hexahedral (brick) elements
-- 3 degrees of freedom per node (x, y, z displacements)
-- 24×24 element stiffness matrix with Gauss quadrature integration
-- Automatic selection between 2D and 3D optimizers based on model type
+## GPU computation
 
-### 🧊 Cube Test Template
-- 5×5×5 element cube with predefined boundary conditions
-- Force applied at top center
-- Constraints at bottom 4 corners
-- Produces pyramid-like structure demonstrating 3D optimization capabilities
-- Ideal for performance benchmarking
+The accelerated solver keeps its PCG iteration vectors, reductions, multigrid
+transfers, smoothers and coarse solve on the GPU. CPU preparation builds the Galerkin
+hierarchy; mixed-precision refinement checks true residuals using double precision
+on the CPU. Optimization reuses the hierarchy, warm-starts successive solves,
+filters sensitivities and removes material. A separate retained-solid solve verifies
+the final geometry before reporting stress/displacement. CPU-side filtering, density
+updates, geometry mapping and output remain CPU tasks.
 
-### ⚡ WASM Acceleration (Fully Integrated & Benchmarked)
-- **Pre-compiled AssemblyScript WASM library** (only 15KB)
-- **Fully integrated** into optimization pipeline - WASM functions are actively used
-- **Automatic loading** with graceful fallback to pure JavaScript
-- **Accelerated operations**:
-  - Conjugate gradient solver (linear system Ku=F)
-  - Matrix-vector multiplication
-  - Density filtering operations
-  - Element energy computation
-- **Measured performance gains** (see [BENCHMARK_RESULTS.md](BENCHMARK_RESULTS.md)):
-  - 5-15x faster CG solver (depending on problem size)
-  - 30-50% overall iteration speedup
-  - Average 77% improvement across tested sizes
-- **Zero-copy memory operations** for maximum efficiency
+Observed validation runs on a Ryzen 9 7900X / RTX 5060 Ti:
 
-### 🎚️ Minimum Cross-Section Control
-- UI control for setting minimum feature size
-- Prevents thin, unbuildable members
-- Configurable from 0 (disabled) to 5 elements
+| Case | GPU worker time | Scope |
+| --- | --- | --- |
+| 100³ cells / 3,090,903 DOFs | 5.53 s | One uniform-density FEA solve, true residual 4.97e-8 |
+| 32³ cells, 20 density updates | 6.28 s | Complete optimization and final verification/output |
+| 64³ cells, 5 density updates | 12.43 s | Complete optimization and final verification/output |
 
-## Usage
+These are individual validation timings, not guaranteed speedups or times to a
+converged design. A 100³ five-update optimization reached retained-solid verification
+but did not finish within the 55-second production deadline used by the test.
+Its checkpoint was preserved. All tests have a strict 60-second ceiling.
 
-1. **Get Started**
-   - Choose **New Project** to import a 3D model or use a template
-   - Choose **Import Project** to load a previously exported setup (.json)
+Full-resolution binary fields stay in the managed folder. SolidCraft receives a
+bounded surface preview with stress/displacement contours, optional deformation,
+force/fixture glyphs and a legend. Preview simplification never reduces the compute grid.
 
-2. **Import Model**
-   - Upload an STL or STEP file (AP203/AP214), or
-   - Use a pre-defined template:
-     - **Cantilever Beam**: Classic 2D beam optimization
-     - **Bridge**: 2D bridge span optimization
-     - **Cube Test (3D)**: Full 3D optimization demo
+## Set up fixtures and forces
 
-3. **Preview & Mode**
-   - Preview the 3D model in the viewer
-   - Select 2D or 3D solving mode (or auto-detect)
-   - Optionally transform the model (scale, rotate)
+1. Use **Add/Edit Fixture** once for each support group. Select one or more faces,
+   edges or sketch points, or choose an XYZ location. Choose fixed translations,
+   an X/Y/Z roller, a planar face-normal roller, custom held axes or prescribed
+   displacement on held axes. Solid elements have translational degrees of freedom;
+   these controls do not introduce rotational joints.
+2. Use **Add/Edit Force** for each load group. Enter global XYZ components in N,
+   or magnitude with azimuth in the global XY plane and elevation above that plane.
+   Choose a total resultant shared across selected nodes, or a full vector per picked
+   location. Several fixture and force groups act together in the same solve.
+3. Choose **FieldCraft FEA 2D** (select the plate face and thickness) or **FieldCraft
+   FEA 3D**. Leave **Boundary conditions** on **Saved setup** and select the mesh
+   resolution and result display. The design body comes from the saved setup.
 
-4. **Material & Grain Size**
-   - Choose a material preset (plastic, aluminum, steel) or set custom properties
-   - Set grain / voxel size to control mesh resolution
+Blank names create new groups. Reusing an existing name replaces that entire group's
+settings and selections; enter all its settings when editing. **Remove Fixture/Force**
+removes one named group. **Clear FEA Setup** removes the complete setup.
+The setup belongs to one design body and is saved inside the SolidCraft document.
+Clear it before choosing another body. Limits are 32 groups, 64 picks per group and
+48 KB of setup data.
 
-5. **Manufacturing Method** *(optional)*
-   - Select a manufacturing method to auto-configure constraints:
-     - **3D Printed** — allows overhangs up to 45°, prevents internal voids
-     - **CNC Milled** — no overhangs (90°), tool radius constraints
-     - **Injection Molded** — mold-friendly geometry, 88° draft angle
-     - **No Constraint** — skip and optimize for pure structural performance
-   - Fine-tune advanced manufacturing settings if needed
+**Region** applies to an entire picked planar face or straight edge. **Picked points**
+uses each picked face/edge location or sketch point. For several independently
+pickable points on the same face, create distinct sketch points, or add multiple
+named **XYZ point** groups. XYZ coordinates stay fixed in world space; persistent
+face, edge and sketch-point references are resolved again before solving. Distributed
+curved surfaces and curved edges are currently unsupported; use point loads there.
+Points snap to nearby analysis nodes, so refine the mesh to check their placement.
+The reply reports mapped node counts and the resultant force for each group.
 
-6. **Solve & Export**
-   - Configure forces, constraints, and solver parameters
-   - Use paint tools to manually mark constraints and forces on the model
-   - Run the optimization and watch real-time progress
-   - Cancel or pause at any time
-   - Download optimized model as STL or JSON
-   - Export/import project setup for later use
+Orange-red arrows show force direction; cyan crosses and axis bars mark fixtures.
+They appear when conditions are added, before solving, and remain visible with the
+contour plot. **Refresh Setup Markers** rebuilds them after geometry changes. Marker
+size can be automatic or entered in mm. These are saved display mesh bodies; use
+the original CAD body for manufacturing export. Ten distinct icons identify the
+analysis, optimization, force, fixture and cleanup commands.
 
-## Performance Benchmarking
+**Quick setup** in the FEA forms retains the former single bottom/top 3D and fixed/
+loaded boundary-edge 2D workflow. Its optional arrows/crosses appear with results.
+The **optimize / optimize-3d** commands now use FieldCraft by default and share the
+FEA load/fixture controls. Choose **Legacy** with **Quick setup** to use the former
+local solver and native CAD-cut workflow.
+For direct command API calls, explicitly send `setup_mode` and, when adding a group,
+`placement`, so the host retains the corresponding conditional form fields.
 
-The application includes a comprehensive benchmarking system to track and compare optimization performance:
+2D solves plane stress in a face-local frame and projects global saved vectors into
+that plane; out-of-plane forces are rejected. Prescribed displacement directions
+must align with the local analysis axes. Fully restrain rigid-body motion; incomplete
+supports are reported as solver errors.
 
-### Benchmark Features
-- **Real-time Metrics**: During optimization, see live updates of:
-  - Current iteration time
-  - Average iteration time across all iterations
-  - Total elapsed time
-  - Engine type (WASM 🚀 or JS)
-  
-- **Final Statistics**: After optimization completes:
-  - Total optimization time
-  - Average time per iteration
-  - Throughput (iterations per second)
-  - Engine used
+The FEA commands solve inside SolidCraft and show a completed contour plot in the
+viewport by default, while also returning the numerical result in the command reply. They report maximum
+displacement in mm, maximum nodal von Mises stress in MPa, the node labels at those
+maxima, compliance in N·mm, total applied/reaction forces in N, force imbalance,
+mesh counts, coordinate frame and solver warnings. **Include nodal results** also
+returns each solved node's position, displacement, stress and reaction. The reply
+is bounded; reduce the grid or use summary results if full output is too large.
 
-- **Benchmark History**: 
-  - Automatically stores up to 10 recent optimization runs
-  - Compares against baseline (typically the first cube test)
-  - Shows performance improvements or regressions as percentages
-  - Persists between sessions using localStorage
+## Optimize with FieldCraft FEA
 
-### Typical Performance (Cube Pyramid 5×5×5, 20 iterations)
-- **Pure JavaScript**: ~1,466ms per iteration (baseline)
-- **With WASM (integrated)**: 30-50% improvement in overall iteration time
-- **CG Solver Speedup**: 5-15x faster (see [benchmark results](BENCHMARK_RESULTS.md))
-- **WASM Status**: ✅ Active - conjugate gradient solver runs in WASM
+Use the existing saved fixture/force setup, then either choose **Operation > Optimize**
+in **FieldCraft FEA 2D/3D**, or run **optimize / optimize-3d** with the **FieldCraft**
+engine. A 50 × 50 plate mesh is supported. Start with a 50 × 50 plate or a 6 × 6 × 6 solid mesh, 20 density updates,
+50–70% target material, filter radius 1.5 cells and removal threshold 0.35.
 
-The cube pyramid test serves as the standard benchmark for comparing performance improvements. With full WASM integration, the most computationally expensive part (solving the linear system Ku=F) now runs with near-native performance. Run `npm run benchmark` to see detailed performance comparisons.
+The loop uses SIMP compliance minimization: each update solves FieldCraft linear
+static FEA, computes element strain-energy sensitivities using FieldCraft's own
+quad4/hex8 stiffness matrices, filters sensitivities and redistributes material
+under the volume constraint. Stiffness is interpolated as
+`E = E0 * (1e-6 + (1 - 1e-6) * density^3)`. Low-density cells stay weakly elastic
+during iteration, allowing material to recover without repeated CAD cuts or
+remeshing. The loop caches FieldCraft element matrices, sparse assembly indices, loads and boundary reduction; each density update assembles new values and runs FieldCraft Cholesky, without rebuilding material definitions or recovering unused stresses. Filter neighborhoods use a local spatial index. Baseline and retained-solid verification still use full FieldCraft static solves. This is an original implementation of the established
+[SIMP / optimality-criteria method](https://doi.org/10.1007/S001580050176), not a port
+of external application code.
 
-## Getting Started
+Cells touching any fixture or load node remain solid. These protected cells count
+against the target material; an infeasible target is refused. All saved groups act
+simultaneously in one load case. Zero-displacement fixed, roller and custom supports
+are supported. Nonzero prescribed displacements remain available in **Analyze**;
+they are refused for this force-driven compliance objective.
 
-Simply open `index.html` in a modern web browser served via a local HTTP server. ES modules require a server context.
+After the density updates finish, cells below the removal threshold are actually
+removed from the analysis model. FieldCraft runs a separate verification solve on
+only the retained cells at full material stiffness, using the same forces and
+fixtures. The displayed stress/displacement contours come from that verification,
+not from the weak-material density model. A disconnected or singular retained model
+is refused; lower the threshold or increase retained material and rerun.
 
-```bash
-# Clone the repository
-git clone https://github.com/Jozo132/TopologyOptimization.git
-cd TopologyOptimization
+The result is a **topology analysis mesh** with force/fixture markers and contours.
+The original CAD body is preserved. In 2D this is a plane-stress surface with the
+specified physical thickness, not a newly manufactured solid. Native CAD cuts are
+currently available through the separate Legacy engine. **Clear FEA results** removes
+the optimized display and restores the original appearance, as for ordinary FEA.
+Rerunning starts from the original design domain and saved conditions.
 
-# Serve with any static HTTP server, for example:
-npx http-server .          # Node.js (requires npm/npx)
-# or
-python3 -m http.server     # Python 3
-# Then open http://localhost:8080 (or :8000 for Python) in your browser
+The reply distinguishes the full-material baseline, final density-model compliance
+and verified retained-solid compliance. It includes iteration history, per-element
+density, protected/removed status, target density fraction, actual retained-cell
+fraction, force balance and convergence status. The thresholded material fraction
+can differ from the density target. **Maximum density updates** bounds runtime;
+**Density change tolerance** enables early stopping after at least five updates.
+An iteration-limit result is reported explicitly and is not called converged.
+
+Iterative FEA is capped at 4,096 plate cells / 200,000 cell-updates or 1,024 solid cells /
+24,000 cell-updates, within the existing sandbox budget. The optimizer minimizes
+compliance at a material target; it does not enforce a stress, buckling, contact,
+minimum manufacturing thickness or safety-factor constraint. Check the verified
+stress/displacement and mesh refinement before using a candidate.
+
+## Visualize the result
+
+Leave **Show results on model** checked in either FieldCraft FEA entry. Choose
+**Contour field**: `von_mises` (nodally averaged stress in MPa) or `displacement`
+(displacement magnitude in mm). Eight colour bands interpolate nodal values across
+the analysis surface triangles. The legend beside the part shows the band upper
+bounds and units. Use Fit (F) if the result or legend is outside the current view.
+
+Enable **Show deformed shape** to displace the displayed analysis surface. Set
+**Deformation magnification** to 0 for automatic scaling (largest displacement shown
+as 10% of the model diagonal, capped at one million), or enter an explicit factor.
+The legend shows `DEF x...`; `x0` means the undeformed shape. This magnification
+changes only the display, not the calculated stress/displacement.
+
+SolidCraft 0.50.0 has no plugin viewport-overlay API. The plot therefore consists of
+separate coloured **mesh bodies** in a single FEA Results timeline feature, including
+its model-space legend. The exact CAD body keeps its geometry. With **Hide original
+while showing results**, the plugin temporarily makes the original body's appearance
+and any explicit face appearances fully transparent so they cannot cover the plot.
+**Clear FEA results** removes only the plugin's tagged result feature and restores the
+previous appearances; Undo also reverts the run. Existing body visibility is preserved.
+A subsequent visualized analysis replaces the previous plot. Results are saved with
+the design as a snapshot, so rerun after editing the source model; they do not
+recalculate when parameters change. Do not use the display meshes as manufacturing
+geometry; select the original CAD bodies when exporting a part.
+
+Disable **Show results on model** for the previous JSON-only, non-editing behaviour.
+This leaves any earlier displayed plot alone. **Include nodal results** controls the
+command reply independently of visualization. The FieldCraft desktop UI is not needed.
+
+## Build
+
+Requires Rust 1.95+ with Rustfmt and Clippy, Python 3.11+, `wasm-tools`, and the CLI
+from an installed SolidCraft 0.50.0+ release. The FieldCraft core source is vendored
+and pinned; neither SolidCraft nor the FieldCraft desktop application is built.
+
+```sh
+rustup component add rustfmt clippy
+rustup target add wasm32-unknown-unknown
+cargo install wasm-tools --locked
+python3 build.py
 ```
 
-### Optional: Build WASM Module
+Use `python3 build.py --cli /path/to/solidcraft-cli` or set `SOLIDCRAFT_CLI` if the
+CLI is not on PATH. `CARGO_TARGET_DIR` is respected. On Windows use `python`.
+For an AppImage without FUSE, extract it and point `--cli` at
+`squashfs-root/usr/bin/solidcraft-cli`.
 
-If you want to rebuild the WASM module:
+The build verifies the vendored source hashes, checks formatting and Clippy, runs
+native tests and the installer lifecycle, builds and validates the Wasm component, and runs the plugin tests
+on the real installed host, including iterative FEA and final retained-solid verification. Only then does it publish the local outputs:
 
-```bash
-npm install
-npm run asbuild
+```text
+dist/topology-optimization-0.8.0.zip
+dist/topology-optimization-0.8.0.zip.sha256
+dist/topology-worker-0.8.0-linux-x86_64.tar.gz
+dist/topology-worker-0.8.0-linux-x86_64.tar.gz.sha256
+dist/Topology-Setup-0.8.0-linux-x86_64.run
 ```
 
-### WASM Integration
+The package contains the manifest, component, documentation and licence notices.
+It contains no executables, source tree, legacy application or test fixtures.
 
-The application now features **full WASM integration** for high-performance computation:
+## Limits and current scope
 
-#### What's Accelerated with WASM
+The analysis uses a structured cell-centre plate mesh or a voxel solid mesh. These
+are approximations of the selected design, not FieldCraft's automatic CAD remesher.
+The 2D analysis runs in its local XY frame; the reply records how that frame maps
+to the original face. The 3D analysis preserves world coordinates.
 
-- **Conjugate Gradient Solver**: The iterative linear system solver (Ku=F) runs in WASM, providing significant speedup for large systems
-- **Matrix Operations**: Dense matrix-vector multiplications use WASM's optimized implementations
-- **Automatic Fallback**: If WASM fails to load, the application seamlessly falls back to pure JavaScript
+Embedded analysis grids are bounded to 4,096 cells in 2D and 4,096 in 3D. The embedded solver also caps
+the model at 6,000 nodes / 18,000 degrees of freedom and one million Cholesky-factor
+entries. A grid may be refused by the factor-storage cap before reaching the cell
+limit; use a smaller grid. SolidCraft additionally enforces 128 MiB memory,
+30 seconds and 500 billion fuel instructions. Host cancellation or a budget
+exhaustion discards the run. The plugin reports stages before and after the solver;
+it does not stream internal solver progress or partial results.
 
-#### Performance Benchmarks
+Native analytic tests check cube compression against FL/(EA) and F/A, force
+balance, and linear displacement/quadratic compliance scaling with load. Real-host
+tests exercise the plate and cube in the Wasm sandbox. These checks do not establish
+the suitability of a particular mesh or design for engineering use. The plugin's
+exposed FEA workflow is linear static elasticity; nonlinear/contact/dynamics and
+the legacy webapp's advanced solvers are not ported.
 
-Measured performance improvements (see [BENCHMARK_RESULTS.md](BENCHMARK_RESULTS.md) for details):
+## Manual releases
 
-| Problem Size | JS Time | WASM Time | Speedup |
-|--------------|---------|-----------|---------|
-| 50×50 DOFs   | 0.71ms  | 0.14ms    | **4.97x** |
-| 100×100 DOFs | 2.13ms  | 0.22ms    | **9.64x** |
-| 500×500 DOFs | 80.58ms | 5.28ms    | **15.27x** |
+Development commits may be ahead of the latest release. Builds, pushes and tags
+never automatically publish releases.
 
-**Average improvement: 77%** across all tested sizes
+1. Update the plugin version in `Cargo.toml` and `plugin.json`, then run
+   `cargo check` to update `Cargo.lock`.
+2. Run `python3 build.py` and review the installable ZIP and test results.
+3. Commit the intended revision, manually create its version tag and GitHub Release,
+   and attach the plugin ZIP and checksum. Review and publish manually.
+4. Use a new version for subsequent changes; do not replace a published package.
 
-Run your own benchmarks:
-```bash
-npm run benchmark
-```
+## Source and licences
 
-#### How It Works
+- `src/`: original plugin, geometry adapter and embedded FieldCraft integration.
+- `vendor/fieldcraft/`: five minimal FieldCraft 0.8.1 core crates, pinned to
+  `c1bec5b74f666f40b2fa45db89ff2aeccbe61431`; source hashes in `UPSTREAM.json`.
+  Rust source and material-library data are unmodified. The reduced workspace
+  manifests omit the desktop/geometry dependencies and solver mesher-only dev dependency.
+- `tests/`: integration cases; native analytic and contour tests live beside the adapter. The build also checks result replacement, cleanup, Undo and original appearance restoration on the real host.
+- `legacy-webapp/`: the original webapp, preserved under its original licence.
+- `legacy-hybrid/`: retired 0.2.0 companion source and build/test reference material.
 
-1. The WASM module (`wasm/matrix-ops.wasm`) is compiled from AssemblyScript source code
-2. Web workers automatically load the WASM module when starting an optimization
-3. Performance-critical functions use WASM when available, with zero-copy memory operations
-4. The UI displays a WASM 🚀 badge when WASM acceleration is active
+The plugin and FieldCraft core use **MIT OR Apache-2.0**. Original FieldCraft
+licences and notices are included in every package, with notices for the Rust
+dependencies. See `ATTRIBUTION.md`, `LICENSE-MIT`, `LICENSE-APACHE`, and `third-party/`.
+No FieldCraft or SolidCraft brand-licensed UI crate is linked.
 
-#### Building the WASM Module
-
-The WASM module is pre-compiled and included in the repository. To rebuild from source:
-
-```bash
-# Install dependencies (includes AssemblyScript compiler)
-npm install
-
-# Build both debug and release versions
-npm run asbuild
-
-# The release build will be copied to wasm/matrix-ops.wasm
-cp build/optimized.release.wasm wasm/matrix-ops.wasm
-```
-
-The source code is in `assembly/index.ts` and includes:
-- `conjugateGradient()` - Iterative linear solver
-- `matVecMul()` - Matrix-vector multiplication
-- `applyDensityFilter()` - Density smoothing with spatial radius
-- `computeElementEnergies()` - Strain energy computation
-- And more utility functions
-
-## Algorithm
-
-This application implements the SIMP (Solid Isotropic Material with Penalization) method for topology optimization:
-
-1. **Finite Element Analysis**: Solves structural mechanics equations
-   - 2D: 4-node quadrilateral elements (plane stress)
-   - 3D: 8-node hexahedral elements (brick elements)
-2. **Sensitivity Analysis**: Computes design sensitivities
-3. **Density Filtering**: Smooths density field in 2D or 3D neighborhoods
-4. **Optimality Criteria**: Updates design variables
-5. **Convergence Check**: Iterates until convergence
-
-### 3D Finite Element Analysis
-
-The 3D optimizer uses:
-- **8-node hexahedral elements**: Each element has 8 corner nodes
-- **3 DOF per node**: x, y, z displacements
-- **24×24 stiffness matrix**: Full 3D element formulation
-- **Gauss quadrature**: 2×2×2 integration for accuracy
-- **3D constitutive matrix**: Properly accounts for 3D stress-strain relationships
-
-### Adaptive Mesh Resolution
-
-Elements with higher strain energy or proximity to applied forces are subdivided into finer triangles during visualization. Low-energy regions use coarser triangles. This provides more visual detail where it matters most without uniformly increasing the mesh resolution.
-
-## Development
-
-### Building WASM Module
-
-The project includes a fully integrated AssemblyScript WASM module for high-performance matrix operations:
-
-```bash
-# Install dependencies
-npm install
-
-# Build WASM module (debug and release)
-npm run asbuild
-
-# Copy the release build to the wasm directory
-cp build/optimized.release.wasm wasm/matrix-ops.wasm
-
-# Or build individually
-npm run asbuild:debug   # Debuggable version with source maps
-npm run asbuild:release # Optimized version (15KB)
-```
-
-The compiled WASM file is located at `wasm/matrix-ops.wasm` and is **actively used** by the optimizer workers:
-
-**Integrated Functions:**
-- ✅ **Conjugate gradient solver** - Solves Ku=F iteratively (primary performance boost)
-- ✅ **Matrix-vector multiplication** - Dense matrix operations
-- ✅ **Density filtering** - Spatial smoothing with radius
-- ✅ **Element energy computation** - Strain energy calculations
-
-**Memory Management:**
-- Uses AssemblyScript's managed memory model with typed array headers
-- Automatic memory allocation and deallocation via `__new`, `__pin`, `__unpin`
-- Zero-copy data transfers between JavaScript and WASM where possible
-
-**Source Code:**
-- `assembly/index.ts` - WASM implementation
-- `js/optimizer-worker.js` - 2D optimizer with WASM integration
-- `js/optimizer-worker-3d.js` - 3D optimizer with WASM integration
-
-## Browser Compatibility
-
-- Chrome/Edge (recommended)
-- Firefox
-- Safari
-- Modern mobile browsers
-
-## License
-
-See LICENSE file for details.
+All subprocess test runs have a hard **60-second ceiling**. On timeout the watchdog
+kills the process group and records elapsed time, output and the latest reported
+checkpoint in `dist/test-timeout.json`; temporary test directories can then be
+removed without losing the timeout evidence. Production worker jobs use a separate
+configurable deadline (default one hour).

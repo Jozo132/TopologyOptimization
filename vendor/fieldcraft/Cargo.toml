@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+members = ["crates/model", "crates/fem", "crates/solver", "crates/parallel", "crates/decks"]
+[workspace.package]
+version = "0.8.1"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+[workspace.dependencies]
+fieldcraft-model = { path = "crates/model" }
+fieldcraft-fem = { path = "crates/fem" }
+fieldcraft-solver = { path = "crates/solver" }
+fieldcraft-parallel = { path = "crates/parallel" }
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+libm = "0.2"
+[workspace.lints.rust]
+unsafe_code = "forbid"

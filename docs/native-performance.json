@@ -1,0 +1,1727 @@
+{
+  "date": "2026-11-28",
+  "cpu": "AMD Ryzen 9 7900X",
+  "platform": "Linux x86_64",
+  "million_cell_fea": {
+    "cells": 1000000,
+    "compliance": 0.759327981636184,
+    "dofs": 3090903,
+    "levels": 7,
+    "pcg_iterations": 48,
+    "relative_residual": 7.323707036061682e-07,
+    "seconds": 17.574109792,
+    "state": "complete",
+    "threads": 12,
+    "peak_rss_kib": 1026016
+  },
+  "optimization_checks": [
+    {
+      "state": "passed",
+      "dimension": 2,
+      "cells": 2500,
+      "requested_updates": 20,
+      "threads": 12,
+      "wall_seconds": 1.2188997330003986,
+      "worker_status": {
+        "elapsed_seconds": 1.103974531,
+        "fields": "scaling.fields.bin",
+        "job_id": "scaling",
+        "preview": "scaling.preview.json",
+        "protocol": 1,
+        "result": {
+          "active_cells": 2500,
+          "applied_force_n": [
+            0.0,
+            -99.99999999999987,
+            0.0
+          ],
+          "backend": "native matrix-free Galerkin MGPCG",
+          "cells": 2500,
+          "compliance_n_mm": 1.6324185774051791,
+          "dofs": 5202,
+          "estimated_memory_bytes": 68573392,
+          "force_imbalance_n": [
+            9.067016819130913e-06,
+            -2.5578736568832028e-06,
+            0.0
+          ],
+          "frame": null,
+          "levels": 6,
+          "mapped_conditions": [
+            {
+              "glyphs": [
+                {
+                  "at": [
+                    0.0,
+                    30.0,
+                    0.0
+                  ]
+                }
+              ],
+              "name": "clamp",
+              "nodes": 51,
+              "resultant_force_n": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "glyphs": [
+                {
+                  "at": [
+                    99.99999999999987,
+                    30.0,
+                    0.0
+                  ],
+                  "vector": [
+                    0.0,
+                    -100.0,
+                    0.0
+                  ]
+                }
+              ],
+              "name": "load",
+              "nodes": 51,
+              "resultant_force_n": [
+                0.0,
+                -100.0,
+                0.0
+              ]
+            }
+          ],
+          "max_displacement_mm": 0.01854206211144242,
+          "max_von_mises_mpa": 11.443448066711426,
+          "optimization": {
+            "baseline_compliance_n_mm": 1.1179353590476682,
+            "converged": false,
+            "density_fraction": 0.5999999992995884,
+            "history": [
+              {
+                "compliance": 5.378124403646654,
+                "iteration": 0,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 15,
+                "relative_residual": 8.118200889007863e-07,
+                "volume_fraction": 0.5999999999999868
+              },
+              {
+                "compliance": 4.02121863173545,
+                "iteration": 1,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 18,
+                "relative_residual": 4.4506095713279695e-07,
+                "volume_fraction": 0.599999999187365
+              },
+              {
+                "compliance": 3.364368825243585,
+                "iteration": 2,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 21,
+                "relative_residual": 4.388646393519054e-07,
+                "volume_fraction": 0.6000000018755968
+              },
+              {
+                "compliance": 3.039283008604014,
+                "iteration": 3,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 24,
+                "relative_residual": 4.7644753183406307e-07,
+                "volume_fraction": 0.5999999999316946
+              },
+              {
+                "compliance": 2.9511295297277447,
+                "iteration": 4,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 25,
+                "relative_residual": 4.3610752350231687e-07,
+                "volume_fraction": 0.6000000023001942
+              },
+              {
+                "compliance": 2.8640079727081638,
+                "iteration": 5,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 25,
+                "relative_residual": 6.241219905142112e-07,
+                "volume_fraction": 0.6000000005051352
+              },
+              {
+                "compliance": 2.754614598565778,
+                "iteration": 6,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 26,
+                "relative_residual": 6.700017189793416e-07,
+                "volume_fraction": 0.6000000020989625
+              },
+              {
+                "compliance": 2.623386938680892,
+                "iteration": 7,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 27,
+                "relative_residual": 8.699954227923244e-07,
+                "volume_fraction": 0.5999999997144533
+              },
+              {
+                "compliance": 2.4811391708737838,
+                "iteration": 8,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 29,
+                "relative_residual": 8.674208540224989e-07,
+                "volume_fraction": 0.5999999995653565
+              },
+              {
+                "compliance": 2.3239731868451936,
+                "iteration": 9,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 30,
+                "relative_residual": 6.62518364869688e-07,
+                "volume_fraction": 0.6000000015074286
+              },
+              {
+                "compliance": 2.197700232491289,
+                "iteration": 10,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 31,
+                "relative_residual": 6.246263828432587e-07,
+                "volume_fraction": 0.6000000016071431
+              },
+              {
+                "compliance": 2.09936348005394,
+                "iteration": 11,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 31,
+                "relative_residual": 6.482171400972466e-07,
+                "volume_fraction": 0.6000000015667393
+              },
+              {
+                "compliance": 2.0126536803624777,
+                "iteration": 12,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 30,
+                "relative_residual": 7.539782792238319e-07,
+                "volume_fraction": 0.6000000009086058
+              },
+              {
+                "compliance": 1.939853169240431,
+                "iteration": 13,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 31,
+                "relative_residual": 5.410295885360802e-07,
+                "volume_fraction": 0.5999999999225623
+              },
+              {
+                "compliance": 1.8974062708722226,
+                "iteration": 14,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 27,
+                "relative_residual": 5.568420319598559e-07,
+                "volume_fraction": 0.599999999987588
+              },
+              {
+                "compliance": 1.868138466899095,
+                "iteration": 15,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 27,
+                "relative_residual": 6.94200689953091e-07,
+                "volume_fraction": 0.6000000001630833
+              },
+              {
+                "compliance": 1.8464521178557793,
+                "iteration": 16,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 27,
+                "relative_residual": 7.636035916223712e-07,
+                "volume_fraction": 0.600000000375032
+              },
+              {
+                "compliance": 1.8310879057799763,
+                "iteration": 17,
+                "next_density_change": 0.14999999999999997,
+                "pcg_iterations": 27,
+                "relative_residual": 8.838940778008164e-07,
+                "volume_fraction": 0.5999999993809462
+              },
+              {
+                "compliance": 1.8233078164106324,
+                "iteration": 18,
+                "next_density_change": 0.14623392424147763,
+                "pcg_iterations": 29,
+                "relative_residual": 8.484630377527638e-07,
+                "volume_fraction": 0.6000000005864989
+              },
+              {
+                "compliance": 1.819806379934683,
+                "iteration": 19,
+                "next_density_change": 0.10641162296853512,
+                "pcg_iterations": 28,
+                "relative_residual": 9.411910480554261e-07,
+                "volume_fraction": 0.6000000005979871
+              },
+              {
+                "compliance": 1.8180321810681066,
+                "iteration": 20,
+                "next_density_change": 0.0,
+                "pcg_iterations": 28,
+                "relative_residual": 6.666243422411872e-07,
+                "volume_fraction": 0.5999999992995884
+              }
+            ],
+            "method": "native matrix-free Galerkin MGPCG SIMP",
+            "protected_cells": 100,
+            "pruned_unloaded_cells": 0
+          },
+          "pcg_iterations": 65,
+          "reaction_force_n": [
+            9.067016819130913e-06,
+            99.99999744212622,
+            0.0
+          ],
+          "relative_residual": 4.1592873369259846e-07,
+          "retained_cells": 1604,
+          "state": "complete",
+          "units": {
+            "force": "N",
+            "length": "mm",
+            "stress": "MPa"
+          }
+        },
+        "source_key": "benchmark",
+        "state": "complete"
+      }
+    },
+    {
+      "state": "passed",
+      "dimension": 2,
+      "cells": 2500,
+      "requested_updates": 20,
+      "threads": 1,
+      "wall_seconds": 1.0692798919999404,
+      "worker_status": {
+        "elapsed_seconds": 0.996107901,
+        "fields": "scaling.fields.bin",
+        "job_id": "scaling",
+        "preview": "scaling.preview.json",
+        "protocol": 1,
+        "result": {
+          "active_cells": 2500,
+          "applied_force_n": [
+            0.0,
+            -99.99999999999987,
+            0.0
+          ],
+          "backend": "native matrix-free Galerkin MGPCG",
+          "cells": 2500,
+          "compliance_n_mm": 1.6324185774051791,
+          "dofs": 5202,
+          "estimated_memory_bytes": 68573392,
+          "force_imbalance_n": [
+            9.067016819130913e-06,
+            -2.5578736568832028e-06,
+            0.0
+          ],
+          "frame": null,
+          "levels": 6,
+          "mapped_conditions": [
+            {
+              "glyphs": [
+                {
+                  "at": [
+                    0.0,
+                    30.0,
+                    0.0
+                  ]
+                }
+              ],
+              "name": "clamp",
+              "nodes": 51,
+              "resultant_force_n": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "glyphs": [
+                {
+                  "at": [
+                    99.99999999999987,
+                    30.0,
+                    0.0
+                  ],
+                  "vector": [
+                    0.0,
+                    -100.0,
+                    0.0
+                  ]
+                }
+              ],
+              "name": "load",
+              "nodes": 51,
+              "resultant_force_n": [
+                0.0,
+                -100.0,
+                0.0
+              ]
+            }
+          ],
+          "max_displacement_mm": 0.01854206211144242,
+          "max_von_mises_mpa": 11.443448066711426,
+          "optimization": {
+            "baseline_compliance_n_mm": 1.1179353590476682,
+            "converged": false,
+            "density_fraction": 0.5999999992995884,
+            "history": [
+              {
+                "compliance": 5.378124403646654,
+                "iteration": 0,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 15,
+                "relative_residual": 8.118200889007863e-07,
+                "volume_fraction": 0.5999999999999868
+              },
+              {
+                "compliance": 4.02121863173545,
+                "iteration": 1,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 18,
+                "relative_residual": 4.4506095713279695e-07,
+                "volume_fraction": 0.599999999187365
+              },
+              {
+                "compliance": 3.364368825243585,
+                "iteration": 2,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 21,
+                "relative_residual": 4.388646393519054e-07,
+                "volume_fraction": 0.6000000018755968
+              },
+              {
+                "compliance": 3.039283008604014,
+                "iteration": 3,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 24,
+                "relative_residual": 4.7644753183406307e-07,
+                "volume_fraction": 0.5999999999316946
+              },
+              {
+                "compliance": 2.9511295297277447,
+                "iteration": 4,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 25,
+                "relative_residual": 4.3610752350231687e-07,
+                "volume_fraction": 0.6000000023001942
+              },
+              {
+                "compliance": 2.8640079727081638,
+                "iteration": 5,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 25,
+                "relative_residual": 6.241219905142112e-07,
+                "volume_fraction": 0.6000000005051352
+              },
+              {
+                "compliance": 2.754614598565778,
+                "iteration": 6,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 26,
+                "relative_residual": 6.700017189793416e-07,
+                "volume_fraction": 0.6000000020989625
+              },
+              {
+                "compliance": 2.623386938680892,
+                "iteration": 7,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 27,
+                "relative_residual": 8.699954227923244e-07,
+                "volume_fraction": 0.5999999997144533
+              },
+              {
+                "compliance": 2.4811391708737838,
+                "iteration": 8,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 29,
+                "relative_residual": 8.674208540224989e-07,
+                "volume_fraction": 0.5999999995653565
+              },
+              {
+                "compliance": 2.3239731868451936,
+                "iteration": 9,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 30,
+                "relative_residual": 6.62518364869688e-07,
+                "volume_fraction": 0.6000000015074286
+              },
+              {
+                "compliance": 2.197700232491289,
+                "iteration": 10,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 31,
+                "relative_residual": 6.246263828432587e-07,
+                "volume_fraction": 0.6000000016071431
+              },
+              {
+                "compliance": 2.09936348005394,
+                "iteration": 11,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 31,
+                "relative_residual": 6.482171400972466e-07,
+                "volume_fraction": 0.6000000015667393
+              },
+              {
+                "compliance": 2.0126536803624777,
+                "iteration": 12,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 30,
+                "relative_residual": 7.539782792238319e-07,
+                "volume_fraction": 0.6000000009086058
+              },
+              {
+                "compliance": 1.939853169240431,
+                "iteration": 13,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 31,
+                "relative_residual": 5.410295885360802e-07,
+                "volume_fraction": 0.5999999999225623
+              },
+              {
+                "compliance": 1.8974062708722226,
+                "iteration": 14,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 27,
+                "relative_residual": 5.568420319598559e-07,
+                "volume_fraction": 0.599999999987588
+              },
+              {
+                "compliance": 1.868138466899095,
+                "iteration": 15,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 27,
+                "relative_residual": 6.94200689953091e-07,
+                "volume_fraction": 0.6000000001630833
+              },
+              {
+                "compliance": 1.8464521178557793,
+                "iteration": 16,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 27,
+                "relative_residual": 7.636035916223712e-07,
+                "volume_fraction": 0.600000000375032
+              },
+              {
+                "compliance": 1.8310879057799763,
+                "iteration": 17,
+                "next_density_change": 0.14999999999999997,
+                "pcg_iterations": 27,
+                "relative_residual": 8.838940778008164e-07,
+                "volume_fraction": 0.5999999993809462
+              },
+              {
+                "compliance": 1.8233078164106324,
+                "iteration": 18,
+                "next_density_change": 0.14623392424147763,
+                "pcg_iterations": 29,
+                "relative_residual": 8.484630377527638e-07,
+                "volume_fraction": 0.6000000005864989
+              },
+              {
+                "compliance": 1.819806379934683,
+                "iteration": 19,
+                "next_density_change": 0.10641162296853512,
+                "pcg_iterations": 28,
+                "relative_residual": 9.411910480554261e-07,
+                "volume_fraction": 0.6000000005979871
+              },
+              {
+                "compliance": 1.8180321810681066,
+                "iteration": 20,
+                "next_density_change": 0.0,
+                "pcg_iterations": 28,
+                "relative_residual": 6.666243422411872e-07,
+                "volume_fraction": 0.5999999992995884
+              }
+            ],
+            "method": "native matrix-free Galerkin MGPCG SIMP",
+            "protected_cells": 100,
+            "pruned_unloaded_cells": 0
+          },
+          "pcg_iterations": 65,
+          "reaction_force_n": [
+            9.067016819130913e-06,
+            99.99999744212622,
+            0.0
+          ],
+          "relative_residual": 4.1592873369259846e-07,
+          "retained_cells": 1604,
+          "state": "complete",
+          "units": {
+            "force": "N",
+            "length": "mm",
+            "stress": "MPa"
+          }
+        },
+        "source_key": "benchmark",
+        "state": "complete"
+      }
+    },
+    {
+      "state": "passed",
+      "cells": 32768,
+      "requested_updates": 20,
+      "threads": 12,
+      "wall_seconds": 10.784658820000004,
+      "worker_status": {
+        "elapsed_seconds": 10.723652015999999,
+        "fields": "scaling.fields.bin",
+        "job_id": "scaling",
+        "preview": "scaling.preview.json",
+        "protocol": 1,
+        "result": {
+          "active_cells": 32768,
+          "applied_force_n": [
+            0.0,
+            0.0,
+            -99.99999999999842
+          ],
+          "backend": "native matrix-free Galerkin MGPCG",
+          "cells": 32768,
+          "compliance_n_mm": 2.284145760606316,
+          "dofs": 107811,
+          "estimated_memory_bytes": 105155072,
+          "force_imbalance_n": [
+            -1.8089130193743586e-10,
+            -1.360629386937262e-10,
+            -1.4535161625417459e-06
+          ],
+          "frame": null,
+          "levels": 5,
+          "mapped_conditions": [
+            {
+              "glyphs": [
+                {
+                  "at": [
+                    0.0,
+                    4.9999999999999964,
+                    5.000000000000006
+                  ]
+                }
+              ],
+              "name": "clamp",
+              "nodes": 1089,
+              "resultant_force_n": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "glyphs": [
+                {
+                  "at": [
+                    29.99999999999935,
+                    4.9999999999999964,
+                    5.000000000000006
+                  ],
+                  "vector": [
+                    0.0,
+                    0.0,
+                    -100.0
+                  ]
+                }
+              ],
+              "name": "load",
+              "nodes": 1089,
+              "resultant_force_n": [
+                0.0,
+                0.0,
+                -100.0
+              ]
+            }
+          ],
+          "max_displacement_mm": 0.02385931272731008,
+          "max_von_mises_mpa": 26.17483901977539,
+          "optimization": {
+            "baseline_compliance_n_mm": 1.6314945817730333,
+            "converged": false,
+            "density_fraction": 0.49999999976368814,
+            "history": [
+              {
+                "compliance": 14.79321709112723,
+                "iteration": 0,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 35,
+                "relative_residual": 6.636050155633947e-07,
+                "volume_fraction": 0.5000000000001338
+              },
+              {
+                "compliance": 9.102760263958425,
+                "iteration": 1,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 39,
+                "relative_residual": 6.280084263694701e-07,
+                "volume_fraction": 0.499999999283504
+              },
+              {
+                "compliance": 6.898527589602457,
+                "iteration": 2,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 43,
+                "relative_residual": 9.58345961419042e-07,
+                "volume_fraction": 0.49999999898694175
+              },
+              {
+                "compliance": 5.667736295670912,
+                "iteration": 3,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 43,
+                "relative_residual": 8.701149927686926e-07,
+                "volume_fraction": 0.500000002506898
+              },
+              {
+                "compliance": 5.033998871936278,
+                "iteration": 4,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 46,
+                "relative_residual": 6.998189555361132e-07,
+                "volume_fraction": 0.4999999977470146
+              },
+              {
+                "compliance": 4.754043149609985,
+                "iteration": 5,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 46,
+                "relative_residual": 8.303389234719993e-07,
+                "volume_fraction": 0.4999999983098812
+              },
+              {
+                "compliance": 4.431670203016082,
+                "iteration": 6,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 45,
+                "relative_residual": 6.743408854433679e-07,
+                "volume_fraction": 0.49999999946114587
+              },
+              {
+                "compliance": 3.9838596239341824,
+                "iteration": 7,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 46,
+                "relative_residual": 7.45212565413604e-07,
+                "volume_fraction": 0.4999999986163297
+              },
+              {
+                "compliance": 3.5102018235790986,
+                "iteration": 8,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 46,
+                "relative_residual": 9.288184948061981e-07,
+                "volume_fraction": 0.5000000009659984
+              },
+              {
+                "compliance": 3.131369471695794,
+                "iteration": 9,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 46,
+                "relative_residual": 8.414321258846778e-07,
+                "volume_fraction": 0.5000000009032677
+              },
+              {
+                "compliance": 2.8923073353670685,
+                "iteration": 10,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 43,
+                "relative_residual": 9.03428533653937e-07,
+                "volume_fraction": 0.5000000007793605
+              },
+              {
+                "compliance": 2.756518194754854,
+                "iteration": 11,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 42,
+                "relative_residual": 6.39545897649058e-07,
+                "volume_fraction": 0.5000000003371972
+              },
+              {
+                "compliance": 2.677976877246694,
+                "iteration": 12,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 41,
+                "relative_residual": 7.132668630622189e-07,
+                "volume_fraction": 0.5000000002673457
+              },
+              {
+                "compliance": 2.6256802164720643,
+                "iteration": 13,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 40,
+                "relative_residual": 7.759841606404634e-07,
+                "volume_fraction": 0.4999999997011274
+              },
+              {
+                "compliance": 2.58889445782599,
+                "iteration": 14,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 38,
+                "relative_residual": 8.357100025159811e-07,
+                "volume_fraction": 0.49999999979650744
+              },
+              {
+                "compliance": 2.5632317447696398,
+                "iteration": 15,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 38,
+                "relative_residual": 7.128144889365659e-07,
+                "volume_fraction": 0.5000000000200537
+              },
+              {
+                "compliance": 2.545204251007803,
+                "iteration": 16,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 37,
+                "relative_residual": 7.391461596149244e-07,
+                "volume_fraction": 0.5000000001482559
+              },
+              {
+                "compliance": 2.533924175017675,
+                "iteration": 17,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 36,
+                "relative_residual": 7.393275301854459e-07,
+                "volume_fraction": 0.49999999969745434
+              },
+              {
+                "compliance": 2.526799432584948,
+                "iteration": 18,
+                "next_density_change": 0.14463850320771066,
+                "pcg_iterations": 35,
+                "relative_residual": 7.987322443700694e-07,
+                "volume_fraction": 0.49999999976009685
+              },
+              {
+                "compliance": 2.521299510881597,
+                "iteration": 19,
+                "next_density_change": 0.14251014217421998,
+                "pcg_iterations": 35,
+                "relative_residual": 9.457412333581995e-07,
+                "volume_fraction": 0.5000000004607723
+              },
+              {
+                "compliance": 2.5171835001098604,
+                "iteration": 20,
+                "next_density_change": 0.0,
+                "pcg_iterations": 35,
+                "relative_residual": 9.090421846201909e-07,
+                "volume_fraction": 0.49999999976368814
+              }
+            ],
+            "method": "native matrix-free Galerkin MGPCG SIMP",
+            "protected_cells": 2048,
+            "pruned_unloaded_cells": 0
+          },
+          "pcg_iterations": 90,
+          "reaction_force_n": [
+            -1.8089130193743586e-10,
+            -1.360629386937262e-10,
+            99.99999854648226
+          ],
+          "relative_residual": 8.558030572696616e-07,
+          "retained_cells": 17364,
+          "state": "complete",
+          "units": {
+            "force": "N",
+            "length": "mm",
+            "stress": "MPa"
+          }
+        },
+        "source_key": "benchmark",
+        "state": "complete"
+      }
+    },
+    {
+      "state": "passed",
+      "cells": 262144,
+      "requested_updates": 5,
+      "threads": 12,
+      "wall_seconds": 40.63452171500012,
+      "worker_status": {
+        "elapsed_seconds": 40.555552912,
+        "fields": "scaling.fields.bin",
+        "job_id": "scaling",
+        "preview": "scaling.preview.json",
+        "protocol": 1,
+        "result": {
+          "active_cells": 262144,
+          "applied_force_n": [
+            0.0,
+            0.0,
+            -100.00000000000334
+          ],
+          "backend": "native matrix-free Galerkin MGPCG",
+          "cells": 262144,
+          "compliance_n_mm": 1.7757678975886118,
+          "dofs": 823875,
+          "estimated_memory_bytes": 365854664,
+          "force_imbalance_n": [
+            -1.1290249291029397e-09,
+            -1.6323041807098093e-09,
+            -2.0281677279854193e-06
+          ],
+          "frame": null,
+          "levels": 6,
+          "mapped_conditions": [
+            {
+              "glyphs": [
+                {
+                  "at": [
+                    0.0,
+                    5.000000000000001,
+                    4.999999999999978
+                  ]
+                }
+              ],
+              "name": "clamp",
+              "nodes": 4225,
+              "resultant_force_n": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "glyphs": [
+                {
+                  "at": [
+                    29.999999999998465,
+                    5.000000000000001,
+                    4.999999999999978
+                  ],
+                  "vector": [
+                    0.0,
+                    0.0,
+                    -100.0
+                  ]
+                }
+              ],
+              "name": "load",
+              "nodes": 4225,
+              "resultant_force_n": [
+                0.0,
+                0.0,
+                -100.0
+              ]
+            }
+          ],
+          "max_displacement_mm": 0.019203986331930416,
+          "max_von_mises_mpa": 31.50203514099121,
+          "optimization": {
+            "baseline_compliance_n_mm": 1.638535114497822,
+            "converged": false,
+            "density_fraction": 0.5000000006248007,
+            "history": [
+              {
+                "compliance": 13.892127162388396,
+                "iteration": 0,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 35,
+                "relative_residual": 6.162867920635396e-07,
+                "volume_fraction": 0.5000000000004134
+              },
+              {
+                "compliance": 8.507603353186868,
+                "iteration": 1,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 39,
+                "relative_residual": 7.6756883520836e-07,
+                "volume_fraction": 0.5000000001126141
+              },
+              {
+                "compliance": 6.4226194090089885,
+                "iteration": 2,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 45,
+                "relative_residual": 8.48553501620166e-07,
+                "volume_fraction": 0.49999999789850835
+              },
+              {
+                "compliance": 5.246686461483643,
+                "iteration": 3,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 50,
+                "relative_residual": 6.474516706414205e-07,
+                "volume_fraction": 0.49999999831684444
+              },
+              {
+                "compliance": 4.6755226099354905,
+                "iteration": 4,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 53,
+                "relative_residual": 8.021160160053641e-07,
+                "volume_fraction": 0.5000000020899058
+              },
+              {
+                "compliance": 4.413192445295592,
+                "iteration": 5,
+                "next_density_change": 0.0,
+                "pcg_iterations": 53,
+                "relative_residual": 7.567990592181959e-07,
+                "volume_fraction": 0.5000000006248007
+              }
+            ],
+            "method": "native matrix-free Galerkin MGPCG SIMP",
+            "protected_cells": 8192,
+            "pruned_unloaded_cells": 0
+          },
+          "pcg_iterations": 100,
+          "reaction_force_n": [
+            -1.1290249291029397e-09,
+            -1.6323041807098093e-09,
+            99.99999797183561
+          ],
+          "relative_residual": 9.869095177871584e-07,
+          "retained_cells": 233608,
+          "state": "complete",
+          "units": {
+            "force": "N",
+            "length": "mm",
+            "stress": "MPa"
+          }
+        },
+        "source_key": "benchmark",
+        "state": "complete"
+      }
+    }
+  ],
+  "timing_note": "Optimization checks were run during integration checks and may include competing CPU activity; single measurements, not medians.",
+  "million_cell_gpu_fea": {
+    "cells": 1000000,
+    "compliance": 0.7593279813204676,
+    "compute_device": "GPU: NVIDIA GeForce RTX 5060 Ti (Vulkan)",
+    "dofs": 3090903,
+    "levels": 7,
+    "pcg_iterations": 74,
+    "relative_residual": 4.9729033676700606e-08,
+    "seconds": 5.527110152,
+    "state": "complete",
+    "threads": 12,
+    "peak_rss_kib": 1677724,
+    "worker_version": "0.8.0",
+    "scope": "One synthetic uniform-density FEA solve, including preparation; not a complete optimization"
+  },
+  "gpu_optimization_checks": [
+    {
+      "state": "passed",
+      "dimension": 2,
+      "cells": 2500,
+      "requested_updates": 20,
+      "threads": 12,
+      "device": "gpu",
+      "wall_seconds": 1.4170066120000229,
+      "worker_status": {
+        "elapsed_seconds": 1.347624224,
+        "fields": "scaling.fields.bin",
+        "job_id": "scaling",
+        "preview": "scaling.preview.json",
+        "protocol": 1,
+        "result": {
+          "active_cells": 2500,
+          "applied_force_n": [
+            0.0,
+            -99.99999999999987,
+            0.0
+          ],
+          "backend": "native matrix-free Galerkin MGPCG",
+          "cells": 2500,
+          "compliance_n_mm": 1.6324185767904906,
+          "compute_device": "GPU: NVIDIA GeForce RTX 5060 Ti (Vulkan)",
+          "dofs": 5202,
+          "estimated_memory_bytes": 68573392,
+          "force_imbalance_n": [
+            -6.381738870686604e-08,
+            3.793257974393782e-08,
+            0.0
+          ],
+          "frame": null,
+          "levels": 6,
+          "mapped_conditions": [
+            {
+              "glyphs": [
+                {
+                  "at": [
+                    0.0,
+                    30.0,
+                    0.0
+                  ]
+                }
+              ],
+              "name": "clamp",
+              "nodes": 51,
+              "resultant_force_n": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "glyphs": [
+                {
+                  "at": [
+                    99.99999999999987,
+                    30.0,
+                    0.0
+                  ],
+                  "vector": [
+                    0.0,
+                    -100.0,
+                    0.0
+                  ]
+                }
+              ],
+              "name": "load",
+              "nodes": 51,
+              "resultant_force_n": [
+                0.0,
+                -100.0,
+                0.0
+              ]
+            }
+          ],
+          "max_displacement_mm": 0.01854206204153159,
+          "max_von_mises_mpa": 11.443448066711426,
+          "optimization": {
+            "baseline_compliance_n_mm": 1.117935358067122,
+            "converged": false,
+            "density_fraction": 0.6000000004554094,
+            "history": [
+              {
+                "compliance": 5.378124334457884,
+                "iteration": 0,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 18,
+                "relative_residual": 6.70032771956671e-07,
+                "volume_fraction": 0.5999999999999868
+              },
+              {
+                "compliance": 4.021218586682745,
+                "iteration": 1,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 27,
+                "relative_residual": 8.906378198740728e-10,
+                "volume_fraction": 0.6000000000743269
+              },
+              {
+                "compliance": 3.3643688378328855,
+                "iteration": 2,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 30,
+                "relative_residual": 8.861808444550796e-10,
+                "volume_fraction": 0.6000000009393944
+              },
+              {
+                "compliance": 3.039282977768929,
+                "iteration": 3,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 37,
+                "relative_residual": 1.3055638813710859e-09,
+                "volume_fraction": 0.6000000014718545
+              },
+              {
+                "compliance": 2.9511295567289517,
+                "iteration": 4,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 25,
+                "relative_residual": 7.202420224991451e-07,
+                "volume_fraction": 0.5999999982293274
+              },
+              {
+                "compliance": 2.8640079788456223,
+                "iteration": 5,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 43,
+                "relative_residual": 7.302335072357651e-10,
+                "volume_fraction": 0.6000000014967629
+              },
+              {
+                "compliance": 2.7546146278893673,
+                "iteration": 6,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 49,
+                "relative_residual": 8.94991644726401e-10,
+                "volume_fraction": 0.6000000003246161
+              },
+              {
+                "compliance": 2.6233869230889404,
+                "iteration": 7,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 51,
+                "relative_residual": 1.3424678603973079e-09,
+                "volume_fraction": 0.600000000252529
+              },
+              {
+                "compliance": 2.481139129560057,
+                "iteration": 8,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 36,
+                "relative_residual": 5.697622888662732e-07,
+                "volume_fraction": 0.6000000009181526
+              },
+              {
+                "compliance": 2.323973152817884,
+                "iteration": 9,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 53,
+                "relative_residual": 9.980708291235046e-10,
+                "volume_fraction": 0.5999999979608394
+              },
+              {
+                "compliance": 2.197700179616703,
+                "iteration": 10,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 55,
+                "relative_residual": 1.020367125626985e-09,
+                "volume_fraction": 0.5999999999992401
+              },
+              {
+                "compliance": 2.0993634346599235,
+                "iteration": 11,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 56,
+                "relative_residual": 8.415755420144385e-10,
+                "volume_fraction": 0.6000000006448979
+              },
+              {
+                "compliance": 2.012653644806036,
+                "iteration": 12,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 33,
+                "relative_residual": 9.345239423688599e-07,
+                "volume_fraction": 0.5999999996291472
+              },
+              {
+                "compliance": 1.939853142841442,
+                "iteration": 13,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 33,
+                "relative_residual": 7.731045646889882e-07,
+                "volume_fraction": 0.6000000004678371
+              },
+              {
+                "compliance": 1.897406234864311,
+                "iteration": 14,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 46,
+                "relative_residual": 1.1682554549760661e-09,
+                "volume_fraction": 0.5999999994466756
+              },
+              {
+                "compliance": 1.8681384364791294,
+                "iteration": 15,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 29,
+                "relative_residual": 7.717437110763454e-07,
+                "volume_fraction": 0.6000000002428642
+              },
+              {
+                "compliance": 1.846452060263191,
+                "iteration": 16,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 30,
+                "relative_residual": 5.39565865866521e-07,
+                "volume_fraction": 0.6000000005503702
+              },
+              {
+                "compliance": 1.8310878805142161,
+                "iteration": 17,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 28,
+                "relative_residual": 5.926895341297931e-07,
+                "volume_fraction": 0.599999999366152
+              },
+              {
+                "compliance": 1.8233078101580333,
+                "iteration": 18,
+                "next_density_change": 0.14623392146118053,
+                "pcg_iterations": 31,
+                "relative_residual": 2.422337824065456e-07,
+                "volume_fraction": 0.599999999318102
+              },
+              {
+                "compliance": 1.8198064082425307,
+                "iteration": 19,
+                "next_density_change": 0.10641167278393826,
+                "pcg_iterations": 31,
+                "relative_residual": 3.917668466724062e-07,
+                "volume_fraction": 0.5999999993185277
+              },
+              {
+                "compliance": 1.8180321856720678,
+                "iteration": 20,
+                "next_density_change": 0.0,
+                "pcg_iterations": 31,
+                "relative_residual": 3.0497998092319286e-07,
+                "volume_fraction": 0.6000000004554094
+              }
+            ],
+            "method": "native matrix-free Galerkin MGPCG SIMP",
+            "protected_cells": 100,
+            "pruned_unloaded_cells": 0
+          },
+          "pcg_iterations": 118,
+          "reaction_force_n": [
+            -6.381738870686604e-08,
+            100.00000003793245,
+            0.0
+          ],
+          "relative_residual": 4.940100688612666e-09,
+          "retained_cells": 1604,
+          "state": "complete",
+          "units": {
+            "force": "N",
+            "length": "mm",
+            "stress": "MPa"
+          }
+        },
+        "source_key": "benchmark",
+        "state": "complete"
+      }
+    },
+    {
+      "state": "passed",
+      "dimension": 3,
+      "cells": 32768,
+      "requested_updates": 20,
+      "threads": 12,
+      "device": "gpu",
+      "wall_seconds": 6.374758645999464,
+      "worker_status": {
+        "elapsed_seconds": 6.2764343369999995,
+        "fields": "scaling.fields.bin",
+        "job_id": "scaling",
+        "preview": "scaling.preview.json",
+        "protocol": 1,
+        "result": {
+          "active_cells": 32768,
+          "applied_force_n": [
+            0.0,
+            0.0,
+            -99.99999999999842
+          ],
+          "backend": "native matrix-free Galerkin MGPCG",
+          "cells": 32768,
+          "compliance_n_mm": 2.2841457604810302,
+          "compute_device": "GPU: NVIDIA GeForce RTX 5060 Ti (Vulkan)",
+          "dofs": 107811,
+          "estimated_memory_bytes": 105155072,
+          "force_imbalance_n": [
+            4.334538283856659e-09,
+            -1.2647460023718082e-07,
+            -3.779831558858859e-09
+          ],
+          "frame": null,
+          "levels": 5,
+          "mapped_conditions": [
+            {
+              "glyphs": [
+                {
+                  "at": [
+                    0.0,
+                    4.9999999999999964,
+                    5.000000000000006
+                  ]
+                }
+              ],
+              "name": "clamp",
+              "nodes": 1089,
+              "resultant_force_n": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "glyphs": [
+                {
+                  "at": [
+                    29.99999999999935,
+                    4.9999999999999964,
+                    5.000000000000006
+                  ],
+                  "vector": [
+                    0.0,
+                    0.0,
+                    -100.0
+                  ]
+                }
+              ],
+              "name": "load",
+              "nodes": 1089,
+              "resultant_force_n": [
+                0.0,
+                0.0,
+                -100.0
+              ]
+            }
+          ],
+          "max_displacement_mm": 0.023859312734725496,
+          "max_von_mises_mpa": 26.17483901977539,
+          "optimization": {
+            "baseline_compliance_n_mm": 1.6314945817517548,
+            "converged": false,
+            "density_fraction": 0.49999999963345787,
+            "history": [
+              {
+                "compliance": 14.793217090210643,
+                "iteration": 0,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 48,
+                "relative_residual": 8.927589617481096e-09,
+                "volume_fraction": 0.5000000000001338
+              },
+              {
+                "compliance": 9.102760276399845,
+                "iteration": 1,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 54,
+                "relative_residual": 6.991393067093501e-09,
+                "volume_fraction": 0.49999999938926815
+              },
+              {
+                "compliance": 6.898527551982673,
+                "iteration": 2,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 59,
+                "relative_residual": 5.594458737058784e-09,
+                "volume_fraction": 0.499999999871935
+              },
+              {
+                "compliance": 5.667736342759607,
+                "iteration": 3,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 60,
+                "relative_residual": 5.513445222469482e-09,
+                "volume_fraction": 0.5000000017362958
+              },
+              {
+                "compliance": 5.033998747874146,
+                "iteration": 4,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 67,
+                "relative_residual": 5.207903429466861e-09,
+                "volume_fraction": 0.5000000023007316
+              },
+              {
+                "compliance": 4.754043127244726,
+                "iteration": 5,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 63,
+                "relative_residual": 3.8177723819883565e-09,
+                "volume_fraction": 0.4999999990048688
+              },
+              {
+                "compliance": 4.431670186800183,
+                "iteration": 6,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 69,
+                "relative_residual": 3.326310755930012e-09,
+                "volume_fraction": 0.4999999994237998
+              },
+              {
+                "compliance": 3.9838595920980016,
+                "iteration": 7,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 70,
+                "relative_residual": 2.4635964409418724e-09,
+                "volume_fraction": 0.4999999992152783
+              },
+              {
+                "compliance": 3.5102018185333432,
+                "iteration": 8,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 70,
+                "relative_residual": 3.0544317092316685e-09,
+                "volume_fraction": 0.49999999929630295
+              },
+              {
+                "compliance": 3.131369463847905,
+                "iteration": 9,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 67,
+                "relative_residual": 2.338638238226315e-09,
+                "volume_fraction": 0.4999999992359444
+              },
+              {
+                "compliance": 2.892307332252104,
+                "iteration": 10,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 65,
+                "relative_residual": 2.892191816954375e-09,
+                "volume_fraction": 0.49999999958954444
+              },
+              {
+                "compliance": 2.7565181930741156,
+                "iteration": 11,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 63,
+                "relative_residual": 1.4460847201987125e-09,
+                "volume_fraction": 0.5000000001734453
+              },
+              {
+                "compliance": 2.677976877202146,
+                "iteration": 12,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 62,
+                "relative_residual": 1.7914051597047185e-09,
+                "volume_fraction": 0.5000000001260905
+              },
+              {
+                "compliance": 2.625680212861702,
+                "iteration": 13,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 60,
+                "relative_residual": 2.239961025115676e-09,
+                "volume_fraction": 0.5000000004414646
+              },
+              {
+                "compliance": 2.5888944564054372,
+                "iteration": 14,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 61,
+                "relative_residual": 1.3331588317259933e-09,
+                "volume_fraction": 0.5000000001643283
+              },
+              {
+                "compliance": 2.5632317459111036,
+                "iteration": 15,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 60,
+                "relative_residual": 9.842030221485503e-10,
+                "volume_fraction": 0.49999999990364613
+              },
+              {
+                "compliance": 2.5452042552859866,
+                "iteration": 16,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 60,
+                "relative_residual": 7.789678918974112e-10,
+                "volume_fraction": 0.4999999998310127
+              },
+              {
+                "compliance": 2.5339241743624386,
+                "iteration": 17,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 37,
+                "relative_residual": 9.352526360116659e-07,
+                "volume_fraction": 0.5000000000772211
+              },
+              {
+                "compliance": 2.526799428888418,
+                "iteration": 18,
+                "next_density_change": 0.14463848468914342,
+                "pcg_iterations": 35,
+                "relative_residual": 7.967642182738462e-07,
+                "volume_fraction": 0.5000000002947976
+              },
+              {
+                "compliance": 2.5212995158093476,
+                "iteration": 19,
+                "next_density_change": 0.14251013750261265,
+                "pcg_iterations": 37,
+                "relative_residual": 6.867281607693986e-07,
+                "volume_fraction": 0.4999999998763839
+              },
+              {
+                "compliance": 2.5171834997289393,
+                "iteration": 20,
+                "next_density_change": 0.0,
+                "pcg_iterations": 37,
+                "relative_residual": 6.645351343711621e-07,
+                "volume_fraction": 0.49999999963345787
+              }
+            ],
+            "method": "native matrix-free Galerkin MGPCG SIMP",
+            "protected_cells": 2048,
+            "pruned_unloaded_cells": 0
+          },
+          "pcg_iterations": 194,
+          "reaction_force_n": [
+            4.334538283856659e-09,
+            -1.2647460023718082e-07,
+            99.99999999621859
+          ],
+          "relative_residual": 9.217331244925266e-09,
+          "retained_cells": 17364,
+          "state": "complete",
+          "units": {
+            "force": "N",
+            "length": "mm",
+            "stress": "MPa"
+          }
+        },
+        "source_key": "benchmark",
+        "state": "complete"
+      }
+    },
+    {
+      "state": "passed",
+      "dimension": 3,
+      "cells": 262144,
+      "requested_updates": 5,
+      "threads": 12,
+      "device": "gpu",
+      "wall_seconds": 12.484615491999648,
+      "worker_status": {
+        "elapsed_seconds": 12.430724868,
+        "fields": "scaling.fields.bin",
+        "job_id": "scaling",
+        "preview": "scaling.preview.json",
+        "protocol": 1,
+        "result": {
+          "active_cells": 262144,
+          "applied_force_n": [
+            0.0,
+            0.0,
+            -100.00000000000334
+          ],
+          "backend": "native matrix-free Galerkin MGPCG",
+          "cells": 262144,
+          "compliance_n_mm": 1.7757678925712446,
+          "compute_device": "GPU: NVIDIA GeForce RTX 5060 Ti (Vulkan)",
+          "dofs": 823875,
+          "estimated_memory_bytes": 365854664,
+          "force_imbalance_n": [
+            1.790811984259122e-07,
+            -3.798412487321379e-08,
+            -2.582030873554686e-07
+          ],
+          "frame": null,
+          "levels": 6,
+          "mapped_conditions": [
+            {
+              "glyphs": [
+                {
+                  "at": [
+                    0.0,
+                    5.000000000000001,
+                    4.999999999999978
+                  ]
+                }
+              ],
+              "name": "clamp",
+              "nodes": 4225,
+              "resultant_force_n": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "glyphs": [
+                {
+                  "at": [
+                    29.999999999998465,
+                    5.000000000000001,
+                    4.999999999999978
+                  ],
+                  "vector": [
+                    0.0,
+                    0.0,
+                    -100.0
+                  ]
+                }
+              ],
+              "name": "load",
+              "nodes": 4225,
+              "resultant_force_n": [
+                0.0,
+                0.0,
+                -100.0
+              ]
+            }
+          ],
+          "max_displacement_mm": 0.019203986284875716,
+          "max_von_mises_mpa": 31.50203514099121,
+          "optimization": {
+            "baseline_compliance_n_mm": 1.6385351144230638,
+            "converged": false,
+            "density_fraction": 0.5000000004233376,
+            "history": [
+              {
+                "compliance": 13.892127158241102,
+                "iteration": 0,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 46,
+                "relative_residual": 2.75440707729835e-08,
+                "volume_fraction": 0.5000000000004134
+              },
+              {
+                "compliance": 8.507603350077726,
+                "iteration": 1,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 52,
+                "relative_residual": 1.2442169023647907e-08,
+                "volume_fraction": 0.5000000005693244
+              },
+              {
+                "compliance": 6.422619384793674,
+                "iteration": 2,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 61,
+                "relative_residual": 7.958841755242221e-09,
+                "volume_fraction": 0.4999999987633045
+              },
+              {
+                "compliance": 5.246686390280781,
+                "iteration": 3,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 71,
+                "relative_residual": 5.246769304661222e-09,
+                "volume_fraction": 0.500000001130056
+              },
+              {
+                "compliance": 4.675522690007843,
+                "iteration": 4,
+                "next_density_change": 0.15000000000000002,
+                "pcg_iterations": 82,
+                "relative_residual": 4.9319892120774455e-09,
+                "volume_fraction": 0.4999999990969346
+              },
+              {
+                "compliance": 4.413192453711301,
+                "iteration": 5,
+                "next_density_change": 0.0,
+                "pcg_iterations": 81,
+                "relative_residual": 3.3540059979021054e-09,
+                "volume_fraction": 0.5000000004233376
+              }
+            ],
+            "method": "native matrix-free Galerkin MGPCG SIMP",
+            "protected_cells": 8192,
+            "pruned_unloaded_cells": 0
+          },
+          "pcg_iterations": 238,
+          "reaction_force_n": [
+            1.790811984259122e-07,
+            -3.798412487321379e-08,
+            99.99999974180025
+          ],
+          "relative_residual": 6.26985806966681e-08,
+          "retained_cells": 233608,
+          "state": "complete",
+          "units": {
+            "force": "N",
+            "length": "mm",
+            "stress": "MPa"
+          }
+        },
+        "source_key": "benchmark",
+        "state": "complete"
+      }
+    }
+  ],
+  "managed_installer_host_test": {
+    "state": "passed",
+    "seconds": 6.865131327999734,
+    "job_id": "native-79b7647e1a6a4270-1",
+    "compute_device": "CPU",
+    "bodies": 18,
+    "installed_host": "0.51.1"
+  }
+}

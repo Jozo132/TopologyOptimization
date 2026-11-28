@@ -1,0 +1,4 @@
+ecolor 0.37.0
+Declared licence: MIT OR Apache-2.0
+Distributed under Apache-2.0.
+Source: https://github.com/emilk/egui

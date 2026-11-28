@@ -1,0 +1,4 @@
+accesskit 0.25.2
+Declared licence: MIT OR Apache-2.0
+Distributed under Apache-2.0.
+Source: https://github.com/AccessKit/accesskit

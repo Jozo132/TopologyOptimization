@@ -1,0 +1,74 @@
+name: Manual platform packages
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  plugin-and-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxi-dev libxcursor-dev libxrandr-dev libgl1-mesa-dev libwayland-dev libxkbcommon-dev
+      - name: Install Wasm tools
+        run: cargo install wasm-tools --locked
+      - name: Obtain installed SolidCraft release CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.50.0 --repo tangency-labs/solidcraft -p solidcraft-linux-x86_64.AppImage -D host
+          chmod +x host/solidcraft-linux-x86_64.AppImage
+          cd host
+          ./solidcraft-linux-x86_64.AppImage --appimage-extract
+      - name: Validate plugin and managed Linux installer
+        run: python3 build.py --cli host/squashfs-root/usr/bin/solidcraft-cli
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validated-plugin-and-linux
+          path: |
+            dist/topology-optimization-*.zip
+            dist/topology-optimization-*.sha256
+            dist/Topology-Setup-*
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: linux-test-progress
+          path: |
+            dist/test-*.json
+            dist/*.log
+  native-installers:
+    needs: plugin-and-linux
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm, macos-15, macos-15-intel, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/download-artifact@v4
+        with:
+          name: validated-plugin-and-linux
+          path: validated
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxi-dev libxcursor-dev libxrandr-dev libgl1-mesa-dev libwayland-dev libxkbcommon-dev
+      - name: Build and validate native installer
+        shell: bash
+        run: |
+          PLUGIN=$(find validated -name 'topology-optimization-*.zip' -print -quit)
+          python tools/build_companion.py --plugin-zip "$PLUGIN"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: setup-${{ matrix.os }}
+          path: dist/Topology-Setup-*
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: progress-${{ matrix.os }}
+          path: dist/test-*.json
+# Deliberately no push/tag trigger or release/publish permission. Publication is manual.

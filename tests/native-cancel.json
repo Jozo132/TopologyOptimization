@@ -1,0 +1,9 @@
+{
+  "entry": "native-cancel",
+  "design": "fixtures/cube-10mm.json",
+  "params": {},
+  "expect": {
+    "error": "invalid_input",
+    "message": "queue a native job first"
+  }
+}

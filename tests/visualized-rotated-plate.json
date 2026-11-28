@@ -1,0 +1,65 @@
+{
+  "description": "Optimize the supplied concave 2.5 mm plate.",
+  "entry": "fieldcraft-2d",
+  "design": "fixtures/concave-plate.json",
+  "params": {
+    "face": [
+      {
+        "type": "face",
+        "body": "Body1",
+        "index": 0,
+        "point": [
+          36.531114612244416,
+          -2.5,
+          22.93498113115771
+        ]
+      }
+    ],
+    "fixed_edges": [
+      {
+        "type": "edge",
+        "body": "Body1",
+        "index": 6,
+        "point": [
+          -16.383657637292448,
+          -2.5,
+          28.623224675526835
+        ]
+      }
+    ],
+    "load_edges": [
+      {
+        "type": "edge",
+        "body": "Body1",
+        "index": 4,
+        "point": [
+          43.616342362707556,
+          -2.5,
+          21.353834281742238
+        ]
+      }
+    ],
+    "thickness_mm": 2.5,
+    "force_n": 100,
+    "force_angle_deg": -90,
+    "elements_x": 32,
+    "elements_y": 20,
+    "visualize": true,
+    "setup_mode": "quick"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "state": "complete",
+        "visualization": {
+          "bands": 8,
+          "unit": "MPa",
+          "source_transparent": true
+        }
+      }
+    },
+    "model": {
+      "body_count": 13
+    }
+  }
+}

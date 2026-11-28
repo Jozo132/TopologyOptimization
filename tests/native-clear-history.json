@@ -1,0 +1,13 @@
+{
+  "entry": "native-clear-history",
+  "design": "fixtures/cube-10mm.json",
+  "params": {},
+  "expect": {
+    "reply": {
+      "result": {
+        "forgotten_completed_jobs": 0,
+        "remaining_jobs": 0
+      }
+    }
+  }
+}

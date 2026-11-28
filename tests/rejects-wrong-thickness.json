@@ -1,0 +1,51 @@
+{
+  "entry": "optimize",
+  "design": "fixtures/plate.sc",
+  "params": {
+    "face": [
+      {
+        "type": "face",
+        "body": "Plate",
+        "index": 0,
+        "point": [
+          21.690481051546996,
+          21.690481051546996,
+          3
+        ]
+      }
+    ],
+    "fixed_edges": [
+      {
+        "type": "edge",
+        "body": "Plate",
+        "index": 0,
+        "point": [
+          0,
+          30,
+          3
+        ]
+      }
+    ],
+    "load_edges": [
+      {
+        "type": "edge",
+        "body": "Plate",
+        "index": 2,
+        "point": [
+          100,
+          30,
+          3
+        ]
+      }
+    ],
+    "thickness_mm": 4,
+    "elements_x": 16,
+    "elements_y": 8,
+    "backend": "legacy",
+    "setup_mode": "quick"
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "measured thickness is 3.0000 mm, not 4.0000 mm"
+  }
+}

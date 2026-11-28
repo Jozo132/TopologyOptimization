@@ -1,0 +1,29 @@
+{
+  "entry": "add-force",
+  "design": "fixtures/cube-10mm.json",
+  "params": {
+    "locations": [
+      {
+        "type": "face",
+        "body": "Cube",
+        "index": 4,
+        "point": [
+          10.0,
+          2.9289321881345245,
+          2.9289321881345245
+        ]
+      }
+    ],
+    "name": "Side force",
+    "direction": "components",
+    "force_x_n": 100,
+    "force_y_n": 0,
+    "force_z_n": 0,
+    "placement": "region"
+  },
+  "expect": {
+    "model": {
+      "body_count": 2
+    }
+  }
+}

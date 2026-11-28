@@ -1,0 +1,12 @@
+[package]
+name = "topology-setup"
+version = "0.8.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+[features]
+screenshot = ["eframe/__screenshot"]
+
+[dependencies]
+eframe = { version = "=0.37.0", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+serde_json = "1"
+zip = { version = "=2.6.1", default-features = false, features = ["deflate"] }

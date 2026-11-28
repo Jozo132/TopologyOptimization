@@ -1,0 +1,10 @@
+{
+  "entry": "clear-setup",
+  "design": "fixtures/cube-10mm.json",
+  "params": {},
+  "expect": {
+    "model": {
+      "body_count": 1
+    }
+  }
+}

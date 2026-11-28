@@ -1,0 +1,23 @@
+{
+  "description": "Optimize the supplied concave 2.5 mm plate.",
+  "entry": "optimize",
+  "design": "fixtures/concave-plate.json",
+  "params": {
+    "face": [{"type": "face", "body": "Body1", "index": 0, "point": [36.531114612244416, -2.5, 22.93498113115771]}],
+    "fixed_edges": [{"type": "edge", "body": "Body1", "index": 6, "point": [-16.383657637292448, -2.5, 28.623224675526835]}],
+    "load_edges": [{"type": "edge", "body": "Body1", "index": 4, "point": [43.616342362707556, -2.5, 21.353834281742238]}],
+    "thickness_mm": 2.5,
+    "force_n": 100,
+    "force_angle_deg": -90,
+    "volume_fraction": 0.4,
+    "elements_x": 32,
+    "elements_y": 20,
+    "iterations": 40,
+    "filter_radius_elements": 1.5,
+    "density_threshold": 0.35
+  },
+  "expect": {
+    "reply": {"result": {"body": "Body1", "face": 0}},
+    "model": {"body_count": 1}
+  }
+}

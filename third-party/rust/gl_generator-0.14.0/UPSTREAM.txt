@@ -1,0 +1,4 @@
+gl_generator 0.14.0
+Declared licence: Apache-2.0
+Distributed under Apache-2.0.
+Source: https://github.com/brendanzab/gl-rs/

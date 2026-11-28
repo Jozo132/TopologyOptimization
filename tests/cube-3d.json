@@ -1,0 +1,62 @@
+{
+  "description": "Optimize a 10 mm cube with the bottom face fixed and downward force on the top face.",
+  "entry": "optimize-3d",
+  "design": "fixtures/cube-10mm.json",
+  "params": {
+    "fixed_face": [
+      {
+        "type": "face",
+        "body": "Cube",
+        "index": 5,
+        "point": [
+          2.9289321881345245,
+          7.0710678118654755,
+          0
+        ]
+      }
+    ],
+    "load_face": [
+      {
+        "type": "face",
+        "body": "Cube",
+        "index": 0,
+        "point": [
+          2.9289321881345245,
+          2.9289321881345245,
+          10
+        ]
+      }
+    ],
+    "force_n": 100,
+    "volume_fraction": 0.4,
+    "elements_x": 10,
+    "elements_y": 10,
+    "elements_z": 10,
+    "iterations": 20,
+    "filter_radius_elements": 1.5,
+    "density_threshold": 0.35,
+    "backend": "legacy",
+    "setup_mode": "quick"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "body": "Cube",
+        "fixed_face": 5,
+        "load_face": 0,
+        "elements": 1000,
+        "grid": [
+          10,
+          10,
+          10
+        ]
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 488
+      }
+    }
+  }
+}

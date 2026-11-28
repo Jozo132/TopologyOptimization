@@ -1,0 +1,8 @@
+{
+  "description": "A 100 x 60 x 3 mm plate for the topology optimization host test.",
+  "commands": [
+    {"command": "solid.box", "params": {"corner": [0, 0, 0], "length": 100, "width": 60, "height": 3, "body_name": "Plate"}},
+    {"command": "model.faces", "params": {"body": "Plate"}},
+    {"command": "model.edges", "params": {"body": "Plate"}}
+  ]
+}

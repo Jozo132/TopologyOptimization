@@ -1,0 +1,15 @@
+{
+  "description": "A 10 x 10 x 10 mm solid cube for the 3D topology optimization host test.",
+  "commands": [
+    {
+      "command": "solid.box",
+      "params": {
+        "corner": [0, 0, 0],
+        "length": 10,
+        "width": 10,
+        "height": 10,
+        "body_name": "Cube"
+      }
+    }
+  ]
+}

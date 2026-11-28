@@ -1,0 +1,24 @@
+{
+  "entry": "optimize",
+  "design": "fixtures/plate.sc",
+  "params": {
+    "face": [{"type": "face", "body": "Plate", "index": 0, "point": [21.690481051546996, 21.690481051546996, 3]}],
+    "fixed_edges": [{"type": "edge", "body": "Plate", "index": 0, "point": [0, 30, 3]}],
+    "load_edges": [{"type": "edge", "body": "Plate", "index": 2, "point": [100, 30, 3]}],
+    "thickness_mm": 3,
+    "youngs_modulus_mpa": 70000,
+    "poisson_ratio": 0.33,
+    "force_n": 100,
+    "force_angle_deg": -90,
+    "volume_fraction": 0.4,
+    "elements_x": 16,
+    "elements_y": 8,
+    "iterations": 10,
+    "filter_radius_elements": 1.5,
+    "density_threshold": 0.35
+  },
+  "expect": {
+    "reply": {"result": {"body": "Plate", "elements": 128, "thresholded_grid_solid_fraction": 0.765625}},
+    "model": {"body_count": 1, "total": {"volume_mm3": 13781.25}}
+  }
+}
