@@ -159,11 +159,11 @@ fn contours(triangles: &[[Vertex; 3]], maximum: f64) -> Result<[Mesh; BANDS], Pl
 fn surface(model: &Model) -> Result<Vec<[u32; 3]>, PluginError> {
     let mut faces: BTreeMap<Vec<u32>, (usize, Vec<u32>)> = BTreeMap::new();
     for e in model.elements().values() {
-        if !matches!(e.kind, ElementKind::Quad4 | ElementKind::Hex8) {
-            return Err(invalid(
-                "visualize",
-                "only quad4 and hex8 results are supported",
-            ));
+        if !matches!(
+            e.kind,
+            ElementKind::Quad4 | ElementKind::Hex8 | ElementKind::Tet4 | ElementKind::Tet10
+        ) {
+            return Err(invalid("visualize", "unsupported result element"));
         }
         let count = if e.kind == ElementKind::Quad4 {
             1
@@ -188,7 +188,11 @@ fn surface(model: &Model) -> Result<Vec<[u32; 3]>, PluginError> {
     }
     let mut triangles = Vec::new();
     for (count, face) in faces.into_values() {
-        if count == 1
+        if count == 1 && face.len() == 6 {
+            for local in [[0, 3, 5], [3, 1, 4], [5, 4, 2], [3, 4, 5]] {
+                triangles.push(local.map(|i| face[i]));
+            }
+        } else if count == 1
             && let Some(first) = face.first()
         {
             for edge in face.get(1..).unwrap_or_default().windows(2) {
@@ -449,70 +453,85 @@ pub(crate) fn render(
             Ok([fetch(0)?, fetch(1)?, fetch(2)?])
         })
         .collect::<Result<Vec<_>, PluginError>>()?;
-    let mut bands = contours(&triangles, high)?;
-    // Legend remains in the analysis frame and is genuine labelled model geometry.
-    let height = (maximum[1] - minimum[1]).max(diagonal * 0.45);
-    let row = height / 11.0;
-    let pixel = row / 12.0;
-    let x = maximum[0] + diagonal * 0.07;
-    let y = minimum[1];
-    let z = maximum[2] + diagonal * 1e-5;
-    let mut ink = Mesh::default();
-    let mut background = Mesh::default();
-    background.rectangle(
-        &frame,
-        x - row * 0.5,
-        y - row * 0.5,
-        row * 11.5,
-        row * 11.5,
-        z,
-    )?;
+    let bands = contours(&triangles, high)?;
+    #[cfg(not(feature = "solidcraft-compute-mvp"))]
+    let mut bands = bands;
     let unit = if field == "von_mises" { "MPa" } else { "mm" };
     let title = if field == "von_mises" {
         "STRESS MPa"
     } else {
         "DISP mm"
     };
-    text(
-        &mut ink,
-        &frame,
-        title,
-        x,
-        y + row * 9.5,
-        pixel,
-        z + diagonal * 2e-5,
-    )?;
-    for (band, mesh) in bands.iter_mut().enumerate() {
-        let yy = y + row * band as f64;
-        mesh.rectangle(&frame, x, yy, row * 1.3, row * 0.85, z + diagonal * 1e-5)?;
+    #[cfg(feature = "solidcraft-compute-mvp")]
+    crate::panel::results(field, high, unit, scale)?;
+    #[cfg(not(feature = "solidcraft-compute-mvp"))]
+    let mut ink = Mesh::default();
+    #[cfg(not(feature = "solidcraft-compute-mvp"))]
+    let mut background = Mesh::default();
+    #[cfg(not(feature = "solidcraft-compute-mvp"))]
+    {
+        // Legend remains in the analysis frame and is genuine labelled model geometry.
+        let height = (maximum[1] - minimum[1]).max(diagonal * 0.45);
+        let row = height / 11.0;
+        let pixel = row / 12.0;
+        let x = maximum[0] + diagonal * 0.07;
+        let y = minimum[1];
+        let z = maximum[2] + diagonal * 1e-5;
+        background.rectangle(
+            &frame,
+            x - row * 0.5,
+            y - row * 0.5,
+            row * 11.5,
+            row * 11.5,
+            z,
+        )?;
+        let unit = if field == "von_mises" { "MPa" } else { "mm" };
+        let title = if field == "von_mises" {
+            "STRESS MPa"
+        } else {
+            "DISP mm"
+        };
         text(
             &mut ink,
             &frame,
-            &format!("{:.2e}", high * (band + 1) as f64 / BANDS as f64),
+            title,
+            x,
+            y + row * 9.5,
+            pixel,
+            z + diagonal * 2e-5,
+        )?;
+        for (band, mesh) in bands.iter_mut().enumerate() {
+            let yy = y + row * band as f64;
+            mesh.rectangle(&frame, x, yy, row * 1.3, row * 0.85, z + diagonal * 1e-5)?;
+            text(
+                &mut ink,
+                &frame,
+                &format!("{:.2e}", high * (band + 1) as f64 / BANDS as f64),
+                x + row * 1.8,
+                yy,
+                pixel,
+                z + diagonal * 2e-5,
+            )?;
+        }
+        text(
+            &mut ink,
+            &frame,
+            "0",
             x + row * 1.8,
-            yy,
+            y - row * 0.35,
+            pixel * 0.6,
+            z + diagonal * 2e-5,
+        )?;
+        text(
+            &mut ink,
+            &frame,
+            &format!("DEF x{scale:.1e}"),
+            x,
+            y + row * 8.4,
             pixel,
             z + diagonal * 2e-5,
         )?;
     }
-    text(
-        &mut ink,
-        &frame,
-        "0",
-        x + row * 1.8,
-        y - row * 0.35,
-        pixel * 0.6,
-        z + diagonal * 2e-5,
-    )?;
-    text(
-        &mut ink,
-        &frame,
-        &format!("DEF x{scale:.1e}"),
-        x,
-        y + row * 8.4,
-        pixel,
-        z + diagonal * 2e-5,
-    )?;
     clear()?;
     let doc = command("document.inspect", json!({"timeline":false}))?;
     let source = metadata
@@ -541,11 +560,12 @@ pub(crate) fn render(
         .iter()
         .enumerate()
         .map(|(i, m)| m.json(format!("FEA {suffix} {unit} band {}", i + 1), COLORS[i]))
-        .chain([
-            ink.json(format!("FEA {suffix} scale labels"), [0.08; 3]),
-            background.json(format!("FEA {suffix} scale background"), [0.94; 3]),
-        ])
         .collect();
+    #[cfg(not(feature = "solidcraft-compute-mvp"))]
+    meshes.extend([
+        ink.json(format!("FEA {suffix} scale labels"), [0.08; 3]),
+        background.json(format!("FEA {suffix} scale background"), [0.94; 3]),
+    ]);
     if metadata.get("setup").is_none_or(Value::is_null) && flag(params, "show_markers", true)? {
         meshes.extend(crate::conditions::legacy_markers(
             model, result, metadata, diagonal,

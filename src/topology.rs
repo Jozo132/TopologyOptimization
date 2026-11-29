@@ -385,9 +385,21 @@ fn filter(density: &[f64], raw: &[f64], neighbors: &[Vec<(usize, f64)>]) -> Vec<
         .collect()
 }
 
-fn update(density: &[f64], sensitivity: &[f64], protected: &[bool], target: f64) -> Vec<f64> {
+fn update(
+    density: &[f64],
+    sensitivity: &[f64],
+    protected: &[bool],
+    volumes: &[f64],
+    target: f64,
+) -> Vec<f64> {
+    let total = volumes.iter().sum::<f64>();
     let mut low = 0.;
-    let mut high = sensitivity.iter().map(|s| -s).fold(1e-30_f64, f64::max) / MIN_DENSITY.powi(2);
+    let mut high = sensitivity
+        .iter()
+        .zip(volumes)
+        .map(|(s, v)| -s / v)
+        .fold(1e-30_f64, f64::max)
+        / MIN_DENSITY.powi(2);
     let mut next = density.to_vec();
     for _ in 0..80 {
         let multiplier = (low + high) * 0.5;
@@ -395,13 +407,14 @@ fn update(density: &[f64], sensitivity: &[f64], protected: &[bool], target: f64)
             *value = if protected[i] {
                 1.
             } else {
-                (density[i] * (-sensitivity[i].min(-1e-30) / multiplier).sqrt()).clamp(
-                    (density[i] - 0.15).max(MIN_DENSITY),
-                    (density[i] + 0.15).min(1.),
-                )
+                (density[i] * (-sensitivity[i].min(-1e-30) / (multiplier * volumes[i])).sqrt())
+                    .clamp(
+                        (density[i] - 0.15).max(MIN_DENSITY),
+                        (density[i] + 0.15).min(1.),
+                    )
             };
         }
-        if next.iter().sum::<f64>() > target * next.len() as f64 {
+        if next.iter().zip(volumes).map(|(r, v)| r * v).sum::<f64>() > target * total {
             low = multiplier;
         } else {
             high = multiplier;
@@ -442,9 +455,16 @@ pub(crate) fn run(
         ));
     }
     let count = base.elements().len();
-    let solid = base.elements().values().any(|e| e.nodes.len() == 8);
-    let max_cells = if solid { 1024 } else { 4096 };
-    let max_work = if solid { 24000 } else { 200000 };
+    let solid = base.elements().values().any(|e| {
+        matches!(
+            e.kind,
+            fieldcraft_model::ElementKind::Hex8
+                | fieldcraft_model::ElementKind::Tet4
+                | fieldcraft_model::ElementKind::Tet10
+        )
+    });
+    let max_cells = 65_536;
+    let max_work = if solid { 2_000_000 } else { 200_000 };
     if count == 0 || count > max_cells || count.saturating_mul(iterations) > max_work {
         return Err(invalid(
             "elements_x",
@@ -456,7 +476,45 @@ pub(crate) fn run(
     let (cells, spacing) = cells(base, limits)?;
     let protected = cells.iter().map(|c| c.protected).collect::<Vec<_>>();
     let held = protected.iter().filter(|p| **p).count();
-    if target * count as f64 <= held as f64 + MIN_DENSITY * (count - held) as f64 {
+    let volumes = base
+        .elements()
+        .values()
+        .map(|element| {
+            let xyz = element
+                .nodes
+                .iter()
+                .map(|node| {
+                    base.nodes()
+                        .get(node)
+                        .map(|n| n.xyz)
+                        .ok_or_else(|| invalid("mesh", "missing node"))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            fieldcraft_mesh::quality::element_quality(element.kind, &xyz)
+                .map(|q| q.size)
+                .map_err(|e| invalid("mesh", e))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    if volumes.iter().any(|v| !v.is_finite() || *v <= 0.) {
+        return Err(invalid("mesh", "elements must have positive measure"));
+    }
+    let total_volume = volumes.iter().sum::<f64>();
+    let held_volume = volumes
+        .iter()
+        .zip(&protected)
+        .filter(|(_, held)| **held)
+        .map(|(v, _)| v)
+        .sum::<f64>();
+    let density_fraction = |density: &[f64]| {
+        density
+            .iter()
+            .zip(&volumes)
+            .map(|(r, v)| r * v)
+            .sum::<f64>()
+            / total_volume
+    };
+
+    if target * total_volume <= held_volume + MIN_DENSITY * (total_volume - held_volume) {
         return Err(invalid(
             "volume_fraction",
             format!(
@@ -465,7 +523,7 @@ pub(crate) fn run(
             ),
         ));
     }
-    let free_density = (target * count as f64 - held as f64) / (count - held) as f64;
+    let free_density = (target * total_volume - held_volume) / (total_volume - held_volume);
     let mut density = protected
         .iter()
         .map(|p| if *p { 1. } else { free_density })
@@ -505,14 +563,14 @@ pub(crate) fn run(
         let next = if iteration == iterations || converged {
             density.clone()
         } else {
-            update(&density, &sensitivity, &protected, target)
+            update(&density, &sensitivity, &protected, &volumes, target)
         };
         let change = density
             .iter()
             .zip(&next)
             .map(|(a, b)| (a - b).abs())
             .fold(0.0_f64, f64::max);
-        history.push(json!({"solve":iteration+1,"compliance_n_mm":final_density_compliance,"density_fraction":density.iter().sum::<f64>()/count as f64,"next_max_density_change":change}));
+        history.push(json!({"solve":iteration+1,"compliance_n_mm":final_density_compliance,"density_fraction":density_fraction(&density),"next_max_density_change":change}));
         if iteration == iterations || converged {
             break;
         }
@@ -559,8 +617,8 @@ pub(crate) fn run(
         "FieldCraft: verifying the retained solid mesh without soft void cells",
     );
     let result = solve(&retained, limits).map_err(|e| invalid("density_threshold", format!("the thresholded topology failed its independent FEA; lower the threshold or increase retained volume: {e:?}")))?;
-    let summary = json!({"method":"SIMP compliance / FieldCraft quad4-hex8","penalty":3,"minimum_stiffness_ratio":MIN_STIFFNESS,
-        "target_volume_fraction":target,"optimized_density_fraction":density.iter().sum::<f64>()/count as f64,
+    let summary = json!({"method":"SIMP compliance / FieldCraft finite elements","penalty":3,"minimum_stiffness_ratio":MIN_STIFFNESS,
+        "target_volume_fraction":target,"optimized_density_fraction":density_fraction(&density),
         "retained_cell_fraction":(count-removed.len()) as f64/count as f64,"protected_cells":held,"removed_cells":removed.len(),
         "original_cells":count,"retained_cells":count-removed.len(),"density_threshold":threshold,
         "converged":converged,"stop_reason":if converged {"density_change"} else {"iteration_limit"},
@@ -914,8 +972,11 @@ mod tests {
             &density,
             &[-1., -5., -2., -1., -0.1],
             &[true, false, false, false, false],
+            &[1.; 5],
             0.6,
         );
+        let graded = update(&[0.5, 0.5], &[-2., -1.], &[false, false], &[2., 1.], 0.5);
+        assert!((graded[0] * 2. + graded[1] - 1.5).abs() < 1e-8);
         assert_eq!(next[0], 1.);
         assert!((next.iter().sum::<f64>() - 3.).abs() < 1e-8);
         assert!(next[1] > next[4]);

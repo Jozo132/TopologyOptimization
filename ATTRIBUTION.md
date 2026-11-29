@@ -14,20 +14,20 @@ is incorporated into the plugin.
 ## Embedded FieldCraft core
 
 The plugin vendors `fieldcraft-model`, `fieldcraft-fem`, `fieldcraft-solver`,
-`fieldcraft-parallel`, and `fieldcraft-decks` from FieldCraft **0.8.1**, source tag
+`fieldcraft-parallel`, `fieldcraft-decks`, and `fieldcraft-mesh` from FieldCraft **0.8.1**, source tag
 `v0.8.1`, commit `c1bec5b74f666f40b2fa45db89ff2aeccbe61431`.
 Source: https://github.com/tangency-labs/fieldcraft/tree/v0.8.1.
 Licence: MIT OR Apache-2.0; original notices are in `third-party/fieldcraft/` and
 `vendor/fieldcraft/`. FieldCraft's original Rust source and the model material-library
 data are unmodified; per-file SHA-256 values are in `vendor/fieldcraft/UPSTREAM.json`
 and checked on every build. The reduced vendor workspace manifest retains only these
-five crates; the solver's mesher-only development dependency is omitted from its manifest.
+six crates; the solver's mesher-only development dependency is omitted from its manifest.
 Their own in-source tests remain upstream reference material; the plugin runs its
 integration and analytic regression tests against the linked core.
 
 | Files | Origin | Licence |
 | --- | --- | --- |
-| `vendor/fieldcraft/crates/*/src/**` | Unmodified FieldCraft 0.8.1 solver/core/deck-reader source | MIT OR Apache-2.0 |
+| `vendor/fieldcraft/crates/*/src/**` | Unmodified FieldCraft 0.8.1 solver/core/deck-reader/mesher source | MIT OR Apache-2.0 |
 | `vendor/fieldcraft/crates/model/data/**` | Unmodified FieldCraft 0.8.1 material-library data | MIT OR Apache-2.0 |
 | `src/fieldcraft.rs` | Original adapter to the embedded FieldCraft model and solver APIs | MIT OR Apache-2.0 |
 

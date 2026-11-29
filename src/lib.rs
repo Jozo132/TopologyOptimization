@@ -7,13 +7,21 @@
     clippy::unreachable
 )]
 
+#[cfg(feature = "solidcraft-compute-mvp")]
+mod compute_demo;
 mod conditions;
 mod fieldcraft;
+mod meshing;
 mod native;
+#[cfg(feature = "solidcraft-compute-mvp")]
+mod panel;
 mod results;
 mod topology;
 
+#[cfg(not(feature = "solidcraft-compute-mvp"))]
 wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
+#[cfg(feature = "solidcraft-compute-mvp")]
+wit_bindgen::generate!({ path: "wit-compute-mvp", world: "panel-plugin", generate_all });
 
 use craft::plugin::commands;
 #[cfg(not(test))]
@@ -30,6 +38,11 @@ impl Guest for Plugin {
         let params: Value =
             serde_json::from_str(&params).map_err(|error| invalid("params", error))?;
         match entry.as_str() {
+            "prepare-mesh" => meshing::prepare(&params).map(|v| v.to_string()),
+            "show-mesh" => meshing::show().map(|v| v.to_string()),
+            "hide-mesh" => meshing::hide().map(|v| v.to_string()),
+            #[cfg(feature = "solidcraft-compute-mvp")]
+            "gpu-compute-demo" => compute_demo::run(&params).map(|value| value.to_string()),
             "add-fixture" => conditions::put(&params, "fixture").map(|v| v.to_string()),
             "add-force" => conditions::put(&params, "force").map(|v| v.to_string()),
             "remove-condition" => conditions::remove(&params).map(|v| v.to_string()),
@@ -448,7 +461,7 @@ fn face_edges<'a>(edges: &'a [Value], face_name: &str) -> Vec<&'a Value> {
         .collect()
 }
 
-fn edge_segment(edge: &Value, plane: Plane, field: &str) -> Result<Segment, PluginError> {
+fn edge_polyline(edge: &Value, field: &str) -> Result<Vec<[f64; 3]>, PluginError> {
     let start =
         parse_point3(edge.get("start")).ok_or_else(|| invalid(field, "edge has no start point"))?;
     let end =
@@ -456,16 +469,48 @@ fn edge_segment(edge: &Value, plane: Plane, field: &str) -> Result<Segment, Plug
     let length = edge
         .get("length")
         .and_then(Value::as_f64)
-        .ok_or_else(|| invalid(field, "edge has no length"))?;
-    let a = project(start, plane);
-    let b = project(end, plane);
-    if (a.distance(b) - length).abs() > length.max(1.0) * 1e-6 {
-        return Err(invalid(
-            field,
-            "curved edges are not supported; pick straight boundary edges",
-        ));
+        .filter(|v| v.is_finite() && *v > 0.)
+        .ok_or_else(|| invalid(field, "edge has no positive length"))?;
+    let delta = std::array::from_fn(|i| end[i] - start[i]);
+    if (dot3(delta, delta).sqrt() - length).abs() <= length.max(1.) * 1e-6 && start != end {
+        return Ok(vec![start, end]);
     }
-    Ok(Segment { a, b })
+    let points = edge
+        .get("polyline")
+        .and_then(Value::as_array)
+        .filter(|points| (3..=1024).contains(&points.len()))
+        .ok_or_else(|| {
+            invalid(
+                field,
+                "curved edge requires bounded edge sampling from the updated SolidCraft build",
+            )
+        })?;
+    let mut points = points
+        .iter()
+        .map(|p| {
+            parse_point3(Some(p))
+                .filter(|p| p.iter().all(|v| v.is_finite()))
+                .ok_or_else(|| invalid(field, "invalid sampled edge point"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    if points.first() != Some(&start) || points.last() != Some(&end) {
+        return Err(invalid(field, "edge samples do not match its endpoints"));
+    }
+    points.dedup();
+    if points.len() < 3 || (start == end && points.len() < 4) {
+        return Err(invalid(field, "curved edge samples are degenerate"));
+    }
+    Ok(points)
+}
+
+fn edge_segments(edge: &Value, plane: Plane, field: &str) -> Result<Vec<Segment>, PluginError> {
+    Ok(edge_polyline(edge, field)?
+        .windows(2)
+        .map(|p| Segment {
+            a: project(p[0], plane),
+            b: project(p[1], plane),
+        })
+        .collect())
 }
 
 fn point_vertex(vertices: &mut Vec<Point2>, point: Point2, tolerance: f64) -> usize {
@@ -481,22 +526,29 @@ fn point_vertex(vertices: &mut Vec<Point2>, point: Point2, tolerance: f64) -> us
 }
 
 fn boundary_polygons(edges: &[&Value], plane: Plane) -> Result<Vec<Vec<Point2>>, PluginError> {
-    if edges.len() < 3 {
+    let mut raw = Vec::new();
+    let mut scale: f64 = 1.0;
+    for edge in edges {
+        for segment in edge_segments(edge, plane, "face")? {
+            scale = scale
+                .max(segment.a.x.abs())
+                .max(segment.a.y.abs())
+                .max(segment.b.x.abs())
+                .max(segment.b.y.abs());
+            raw.push(segment);
+        }
+        if raw.len() > 4096 {
+            return Err(invalid(
+                "face",
+                "face boundary exceeds the analysis sampling budget",
+            ));
+        }
+    }
+    if raw.len() < 3 {
         return Err(invalid(
             "face",
             "the selected face boundary could not be resolved",
         ));
-    }
-    let mut raw = Vec::with_capacity(edges.len());
-    let mut scale: f64 = 1.0;
-    for edge in edges {
-        let segment = edge_segment(edge, plane, "face")?;
-        scale = scale
-            .max(segment.a.x.abs())
-            .max(segment.a.y.abs())
-            .max(segment.b.x.abs())
-            .max(segment.b.y.abs());
-        raw.push(segment);
     }
     let tolerance = scale * 1e-8;
     let mut vertices = Vec::with_capacity(raw.len());
@@ -1347,7 +1399,7 @@ fn selected_edges(
                 "fixed and load edges must border the selected face",
             ));
         }
-        result.push(edge_segment(edge, plane, field)?);
+        result.extend(edge_segments(edge, plane, field)?);
     }
     Ok(result)
 }
@@ -2441,6 +2493,31 @@ fn optimize_3d_entry(params: &Value) -> Result<Value, PluginError> {
 #[allow(clippy::expect_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn closed_sampled_edges_form_an_outline_and_a_hole() {
+        let plane = Plane {
+            origin: [0.; 3],
+            x: [1., 0., 0.],
+            y: [0., 1., 0.],
+        };
+        let edge = |radius: f64| {
+            let points: Vec<_> = [[1., 0.], [0., 1.], [-1., 0.], [0., -1.], [1., 0.]]
+                .into_iter()
+                .map(|[x, y]| [x * radius, y * radius, 0.])
+                .collect();
+            json!({"start":points[0],"end":points[0],"length":std::f64::consts::TAU * radius,"polyline":points})
+        };
+        let outer = edge(5.);
+        let hole = edge(1.);
+        let loops = boundary_polygons(&[&outer, &hole], plane).unwrap();
+        assert_eq!(loops.len(), 2);
+        assert!(inside_domain(Point2 { x: 2., y: 0. }, &loops));
+        assert!(!inside_domain(Point2 { x: 0., y: 0. }, &loops));
+        let mut legacy = outer;
+        legacy.as_object_mut().unwrap().remove("polyline");
+        assert!(edge_polyline(&legacy, "face").is_err());
+    }
 
     #[test]
     fn malformed_settings_are_rejected_instead_of_using_defaults() {

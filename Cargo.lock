@@ -709,6 +709,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "fieldcraft-mesh"
+version = "0.8.1"
+dependencies = [
+ "fieldcraft-model",
+ "fieldcraft-parallel",
+ "libm",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "fieldcraft-model"
 version = "0.8.1"
 dependencies = [
@@ -2332,6 +2342,7 @@ name = "solidcraft-topology-optimization"
 version = "0.8.0"
 dependencies = [
  "fieldcraft-decks",
+ "fieldcraft-mesh",
  "fieldcraft-model",
  "fieldcraft-solver",
  "serde_json",

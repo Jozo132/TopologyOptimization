@@ -237,6 +237,9 @@ fn selected(grid: &Grid, active: &[bool], region: &Region) -> Result<Vec<usize>>
         let p = grid.position(node);
         let yes = match region {
             Region::Edge { a, b } => distance(p, *a, *b) <= tolerance,
+            Region::Polyline { points } => points
+                .windows(2)
+                .any(|edge| distance(p, edge[0], edge[1]) <= tolerance),
             Region::Face {
                 origin,
                 x,

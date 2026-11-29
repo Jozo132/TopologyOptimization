@@ -1,0 +1,129 @@
+{
+  "ui_version": 1,
+  "panels": [
+    {
+      "id": "results",
+      "title": "Topology Optimization",
+      "zones": [
+        "right",
+        "left",
+        "bottom"
+      ],
+      "layout": {
+        "root": 0,
+        "nodes": [
+          {
+            "widget": {
+              "group": [
+                3,
+                4,
+                1,
+                2
+              ]
+            }
+          },
+          {
+            "widget": {
+              "form": {
+                "bind": "/results",
+                "fields": [
+                  {
+                    "key": "field",
+                    "label": "Result",
+                    "kind": "text",
+                    "choices": [],
+                    "on_change": null
+                  },
+                  {
+                    "key": "range",
+                    "label": "Range",
+                    "kind": "text",
+                    "choices": [],
+                    "on_change": null
+                  },
+                  {
+                    "key": "deformation",
+                    "label": "Deformation scale",
+                    "kind": "text",
+                    "choices": [],
+                    "on_change": null
+                  },
+                  {
+                    "key": "legend",
+                    "label": "Contour bands, low to high",
+                    "kind": "text",
+                    "choices": [],
+                    "on_change": null
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "widget": {
+              "button": {
+                "label": "Clear results",
+                "icon": null,
+                "entry": "clear-results"
+              }
+            }
+          },
+          {
+            "widget": {
+              "form": {
+                "bind": "/mesh",
+                "fields": [
+                  {
+                    "key": "status",
+                    "label": "Analysis mesh",
+                    "kind": "text",
+                    "choices": [],
+                    "on_change": null
+                  },
+                  {
+                    "key": "quality",
+                    "label": "Element quality",
+                    "kind": "text",
+                    "choices": [],
+                    "on_change": null
+                  },
+                  {
+                    "key": "counts",
+                    "label": "Mesh size",
+                    "kind": "text",
+                    "choices": [],
+                    "on_change": null
+                  },
+                  {
+                    "key": "geometry",
+                    "label": "Boundary geometry",
+                    "kind": "text",
+                    "choices": [],
+                    "on_change": null
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "widget": {
+              "toolbar": [
+                {
+                  "label": "Show mesh",
+                  "icon": null,
+                  "entry": "show-mesh"
+                },
+                {
+                  "label": "Hide mesh",
+                  "icon": null,
+                  "entry": "hide-mesh"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "workspaces": []
+}

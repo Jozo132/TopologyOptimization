@@ -2,7 +2,7 @@
 use super::*;
 use std::fmt::Write;
 
-fn solve_analysis(
+pub(crate) fn solve_analysis(
     params: &Value,
     deck: String,
     force: [f64; 3],
@@ -22,8 +22,8 @@ fn solve_analysis(
         &deck,
         fieldcraft_model::units::Preset::MmTonneS,
         fieldcraft_decks::abaqus::read::Limits {
-            nodes: 6000,
-            elements: 4096,
+            nodes: 32768,
+            elements: 65536,
             members: 30000,
         },
     )
@@ -70,8 +70,8 @@ fn solve_analysis(
         .add_step(step, None)
         .map_err(|e| invalid("analysis", e))?;
     let limits = fieldcraft_solver::Limits {
-        max_dofs: 18000,
-        max_factor_entries: 1_000_000,
+        max_dofs: 98304,
+        max_factor_entries: 5_000_000,
         max_lanczos_vectors: 1,
         max_newton_iterations: 1,
     };
@@ -343,6 +343,9 @@ pub(super) fn submit_2d(params: &Value) -> Result<Value, PluginError> {
 }
 
 pub(super) fn submit_3d(params: &Value) -> Result<Value, PluginError> {
+    if params.get("mesh_source").and_then(Value::as_str) == Some("prepared") {
+        return crate::meshing::analyze(params);
+    }
     let settings = parse_settings_3d(params)?;
     if crate::conditions::saved(params)? {
         return submit_saved_3d(params, &settings);
@@ -447,7 +450,7 @@ pub(super) fn submit_3d(params: &Value) -> Result<Value, PluginError> {
     )
 }
 
-fn material(
+pub(crate) fn material(
     deck: &mut String,
     young: f64,
     poisson: f64,
@@ -538,6 +541,106 @@ fn submit_saved_3d(params: &Value, settings: &Settings3d) -> Result<Value, Plugi
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn quadratic_tetrahedral_mesh_projects_cylinder_boundary_nodes() -> Result<(), PluginError> {
+        let count = 8usize;
+        let points = (0..2)
+            .flat_map(|z| {
+                (0..count).map(move |i| {
+                    let angle = std::f64::consts::TAU * i as f64 / count as f64;
+                    [5. * angle.cos(), 5. * angle.sin(), z as f64 * 10.]
+                })
+            })
+            .collect::<Vec<_>>();
+        let mut triangles = Vec::new();
+        for i in 1..count - 1 {
+            triangles.push([0, i + 1, i]);
+            triangles.push([count, count + i, count + i + 1]);
+        }
+        for i in 0..count {
+            let j = (i + 1) % count;
+            triangles.push([i, j, count + j]);
+            triangles.push([i, count + j, count + i]);
+        }
+        let input = json!({"positions":points,"triangles":triangles,"analytic_faces":[
+            {"plane_normal":[0,0,-1],"point":[0,0,0]}, {"plane_normal":[0,0,1],"point":[0,0,10]},
+            {"cylinder":{"origin":[0,0,0],"axis":[0,0,1],"radius":5}}
+        ]});
+        let mesh = crate::meshing::generate(&input, Some(5.), true)?;
+        assert!(
+            mesh.points
+                .iter()
+                .any(|p| (p[0].hypot(p[1]) - 5.).abs() < 1e-6 && p[2] > 0.1 && p[2] < 9.9)
+        );
+        assert_eq!(mesh.kind, fieldcraft_model::ElementKind::Tet10);
+        Ok(())
+    }
+    #[test]
+    fn generated_tet4_and_tet10_meshes_solve_a_clamped_cube() -> Result<(), PluginError> {
+        let surface = json!({"positions":[[0,0,0],[10,0,0],[10,10,0],[0,10,0],[0,0,10],[10,0,10],[10,10,10],[0,10,10]],
+            "triangles":[[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]]});
+        for quadratic in [false, true] {
+            let mesh = crate::meshing::generate(&surface, Some(10.), quadratic)?;
+            assert!(!mesh.elements.is_empty());
+            assert!(
+                mesh.elements
+                    .iter()
+                    .all(|e| e.len() == if quadratic { 10 } else { 4 })
+            );
+            let mut deck = String::from("*NODE\n");
+            let mut fixed = Vec::new();
+            let mut loaded = Vec::new();
+            for (i, p) in mesh.points.iter().enumerate() {
+                line(
+                    &mut deck,
+                    format_args!("{},{},{},{}", i + 1, p[0], p[1], p[2]),
+                )?;
+                if p[2].abs() < 1e-7 {
+                    fixed.push(i + 1);
+                }
+                if (p[2] - 10.).abs() < 1e-7 {
+                    loaded.push(i + 1);
+                }
+            }
+            line(
+                &mut deck,
+                format_args!(
+                    "*ELEMENT,TYPE={},ELSET=Domain",
+                    if quadratic { "C3D10" } else { "C3D4" }
+                ),
+            )?;
+            for (i, e) in mesh.elements.iter().enumerate() {
+                line(
+                    &mut deck,
+                    format_args!(
+                        "{},{}",
+                        i + 1,
+                        e.iter()
+                            .map(|n| (n + 1).to_string())
+                            .collect::<Vec<_>>()
+                            .join(",")
+                    ),
+                )?;
+            }
+            finish_deck(&mut deck, 70000., 0., None, &fixed, &loaded)?;
+            let reply = solve_analysis(
+                &json!({"visualize":false}),
+                deck,
+                [0., 0., -100.],
+                json!({}),
+            )?;
+            let imbalance = reply["force_imbalance_n"][2]
+                .as_f64()
+                .ok_or_else(|| invalid("test", "missing balance"))?;
+            assert!(imbalance.abs() < 1e-6);
+            assert!(
+                reply["max_displacement_mm"]
+                    .as_f64()
+                    .is_some_and(|v| v.is_finite() && v > 0.)
+            );
+        }
+        Ok(())
+    }
     #[test]
     fn empty_and_overlapping_load_sets_are_refused() {
         assert!(finish_deck(&mut String::new(), 70000.0, 0.3, None, &[], &[1]).is_err());

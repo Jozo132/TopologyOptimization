@@ -31,6 +31,9 @@ pub enum Region {
         a: [f64; 3],
         b: [f64; 3],
     },
+    Polyline {
+        points: Vec<[f64; 3]>,
+    },
     Face {
         origin: [f64; 3],
         x: [f64; 3],
@@ -191,6 +194,14 @@ impl Request {
                     Region::Edge { a, b } => {
                         if !point(a) || !point(b) || a.iter().zip(b).all(|(a, b)| a == b) {
                             return Err("invalid edge".into());
+                        }
+                    }
+                    Region::Polyline { points } => {
+                        if !(3..=1024).contains(&points.len())
+                            || points.iter().any(|p| !point(p))
+                            || points.windows(2).any(|p| p[0] == p[1])
+                        {
+                            return Err("invalid edge polyline".into());
                         }
                     }
                     Region::Face {

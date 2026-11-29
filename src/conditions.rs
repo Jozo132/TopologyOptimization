@@ -295,23 +295,10 @@ impl Geometry {
             });
         }
         if kind == "edge" {
-            let a = point(&entity["start"])?;
-            let b = point(&entity["end"])?;
-            let length = entity
-                .get("length")
-                .and_then(Value::as_f64)
-                .ok_or_else(|| invalid("locations", "missing edge length"))?;
-            let delta = std::array::from_fn(|i| b[i] - a[i]);
-            if (dot3(delta, delta).sqrt() - length).abs() > length.max(1.) * 1e-6 {
-                return Err(invalid(
-                    "locations",
-                    "use Point picks for curved edges; distributed edges must be straight",
-                ));
-            }
             return Ok(Location {
                 at,
                 normal: None,
-                region: Some(Region::Edge(a, b)),
+                region: Some(Region::Edge(edge_polyline(entity, "locations")?)),
             });
         }
         let n=normal.ok_or_else(||invalid("locations","distributed face regions currently require planar faces; use Point picks on curved faces"))?;
@@ -339,7 +326,7 @@ impl Geometry {
     }
 }
 enum Region {
-    Edge([f64; 3], [f64; 3]),
+    Edge(Vec<[f64; 3]>),
     Face(Plane, Vec<Vec<Point2>>, [f64; 3]),
 }
 struct Location {
@@ -354,7 +341,12 @@ fn native_location(location: &Location, frame: Option<Plane>) -> Value {
         |p: [f64; 3]| frame.map_or(p, |f| vector(std::array::from_fn(|i| p[i] - f.origin[i])));
     match &location.region {
         None => json!({"type":"point","at":position(location.at)}),
-        Some(Region::Edge(a, b)) => json!({"type":"edge","a":position(*a),"b":position(*b)}),
+        Some(Region::Edge(points)) if points.len() == 2 => {
+            json!({"type":"edge","a":position(points[0]),"b":position(points[1])})
+        }
+        Some(Region::Edge(points)) => {
+            json!({"type":"polyline","points":points.iter().copied().map(position).collect::<Vec<_>>()})
+        }
         Some(Region::Face(f, loops, _)) => {
             json!({"type":"face","origin":position(f.origin),"x":vector(f.x),"y":vector(f.y),"polygons":loops.iter().map(|p|p.iter().map(|p|[p.x,p.y]).collect::<Vec<_>>()).collect::<Vec<_>>()})
         }
@@ -708,7 +700,7 @@ pub(crate) fn show() -> Result<Value, PluginError> {
     Ok(setup)
 }
 
-fn bar(
+pub(crate) fn bar(
     mesh: &mut crate::results::Mesh,
     a: [f64; 3],
     b: [f64; 3],
@@ -797,6 +789,41 @@ fn symbol_scale(geometry: &Geometry) -> f64 {
         5.
     }
 }
+// Keep the display bounded while covering the selected face, including holes.
+fn marker_points(location: &Location, size: f64) -> Vec<[f64; 3]> {
+    let Some(Region::Face(plane, loops, _)) = &location.region else {
+        return vec![location.at];
+    };
+    let mut low = [f64::INFINITY; 2];
+    let mut high = [f64::NEG_INFINITY; 2];
+    for p in loops.iter().flatten() {
+        low[0] = low[0].min(p.x);
+        low[1] = low[1].min(p.y);
+        high[0] = high[0].max(p.x);
+        high[1] = high[1].max(p.y);
+    }
+    let spacing = (size * 1.8).max(1e-6);
+    let nx = ((high[0] - low[0]) / spacing).ceil().clamp(1., 8.) as usize;
+    let ny = ((high[1] - low[1]) / spacing).ceil().clamp(1., 8.) as usize;
+    let mut points = Vec::new();
+    for iy in 0..ny {
+        for ix in 0..nx {
+            let p = Point2 {
+                x: low[0] + (ix as f64 + 0.5) * (high[0] - low[0]) / nx as f64,
+                y: low[1] + (iy as f64 + 0.5) * (high[1] - low[1]) / ny as f64,
+            };
+            if inside_domain(p, loops) {
+                points.push(std::array::from_fn(|i| {
+                    plane.origin[i] + plane.x[i] * p.x + plane.y[i] * p.y
+                }));
+            }
+        }
+    }
+    if points.is_empty() {
+        points.push(location.at);
+    }
+    points
+}
 fn draw(setup: &Value) -> Result<(), PluginError> {
     let g = groups(setup)?;
     if g.is_empty() {
@@ -815,55 +842,57 @@ fn draw(setup: &Value) -> Result<(), PluginError> {
             .unwrap_or(scale);
         let force = item.get("kind").and_then(Value::as_str) == Some("force");
         for location in locations(item, &geometry)? {
-            if force {
-                let vector = point(&item["vector_n"])?;
-                let n = unit(vector)?;
-                let tip = if location.normal.is_some_and(|normal| dot3(normal, n) > 0.0) {
-                    std::array::from_fn(|i| location.at[i] + n[i] * size)
+            for at in marker_points(&location, size) {
+                if force {
+                    let vector = point(&item["vector_n"])?;
+                    let n = unit(vector)?;
+                    let tip = if location.normal.is_some_and(|normal| dot3(normal, n) > 0.0) {
+                        std::array::from_fn(|i| at[i] + n[i] * size)
+                    } else {
+                        at
+                    };
+                    arrow(&mut mesh, tip, vector, size)?;
                 } else {
-                    location.at
-                };
-                arrow(&mut mesh, tip, vector, size)?;
-            } else {
-                let fixture = &item["fixture"];
-                let kind = text(fixture, "type", "fixed")?;
-                cross(
-                    &mut mesh,
-                    location.at,
-                    if kind == "fixed" { size } else { size * 0.55 },
-                )?;
-                let axes: Vec<[f64; 3]> = if kind == "roller-normal" {
-                    vec![location.normal.ok_or_else(|| {
-                        invalid("fixture", "normal fixture requires a planar face")
-                    })?]
-                } else {
-                    (0..3)
-                        .filter(|axis| match kind {
-                            "fixed" => false,
-                            "roller-x" => *axis == 0,
-                            "roller-y" => *axis == 1,
-                            "roller-z" => *axis == 2,
-                            _ => fixture
-                                .get("hold")
-                                .and_then(Value::as_array)
-                                .and_then(|a| a.get(*axis))
-                                .and_then(Value::as_bool)
-                                .unwrap_or(false),
-                        })
-                        .map(|axis| {
-                            let mut v = [0.; 3];
-                            v[axis] = 1.;
-                            v
-                        })
-                        .collect()
-                };
-                for n in axes {
-                    bar(
+                    let fixture = &item["fixture"];
+                    let kind = text(fixture, "type", "fixed")?;
+                    cross(
                         &mut mesh,
-                        std::array::from_fn(|i| location.at[i] - n[i] * size * 0.4),
-                        std::array::from_fn(|i| location.at[i] + n[i] * size * 0.4),
-                        size * 0.045,
+                        at,
+                        if kind == "fixed" { size } else { size * 0.55 },
                     )?;
+                    let axes: Vec<[f64; 3]> = if kind == "roller-normal" {
+                        vec![location.normal.ok_or_else(|| {
+                            invalid("fixture", "normal fixture requires a planar face")
+                        })?]
+                    } else {
+                        (0..3)
+                            .filter(|axis| match kind {
+                                "fixed" => false,
+                                "roller-x" => *axis == 0,
+                                "roller-y" => *axis == 1,
+                                "roller-z" => *axis == 2,
+                                _ => fixture
+                                    .get("hold")
+                                    .and_then(Value::as_array)
+                                    .and_then(|a| a.get(*axis))
+                                    .and_then(Value::as_bool)
+                                    .unwrap_or(false),
+                            })
+                            .map(|axis| {
+                                let mut v = [0.; 3];
+                                v[axis] = 1.;
+                                v
+                            })
+                            .collect()
+                    };
+                    for n in axes {
+                        bar(
+                            &mut mesh,
+                            std::array::from_fn(|i| at[i] - n[i] * size * 0.4),
+                            std::array::from_fn(|i| at[i] + n[i] * size * 0.4),
+                            size * 0.045,
+                        )?;
+                    }
                 }
             }
         }
@@ -986,13 +1015,14 @@ fn node_labels(
     let mut labels = Vec::new();
     for (label, p) in nodes {
         let matches = match &location.region {
-            Some(Region::Edge(a, b)) => {
+            Some(Region::Edge(points)) => points.windows(2).any(|edge| {
+                let [a, b] = [edge[0], edge[1]];
                 let ab = std::array::from_fn(|i| b[i] - a[i]);
                 let ap = std::array::from_fn(|i| p[i] - a[i]);
                 let t = (dot3(ap, ab) / dot3(ab, ab)).clamp(0., 1.);
                 let d = std::array::from_fn(|i| ap[i] - t * ab[i]);
                 dot3(d, d).sqrt() <= tolerance
-            }
+            }),
             Some(Region::Face(plane, loops, normal)) => {
                 let d = std::array::from_fn(|i| p[i] - plane.origin[i]);
                 let xy = project(*p, *plane);
@@ -1326,7 +1356,7 @@ mod tests {
         let edge = Location {
             at: [10., 5., 0.],
             normal: None,
-            region: Some(Region::Edge([10., 0., 0.], [10., 10., 0.])),
+            region: Some(Region::Edge(vec![[10., 0., 0.], [10., 10., 0.]])),
         };
         assert_eq!(node_labels(&edge, &nodes, 0.1)?, vec![2, 3]);
         Ok(())

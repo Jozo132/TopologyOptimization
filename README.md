@@ -167,8 +167,8 @@ can differ from the density target. **Maximum density updates** bounds runtime;
 **Density change tolerance** enables early stopping after at least five updates.
 An iteration-limit result is reported explicitly and is not called converged.
 
-Iterative FEA is capped at 4,096 plate cells / 200,000 cell-updates or 1,024 solid cells /
-24,000 cell-updates, within the existing sandbox budget. The optimizer minimizes
+Iterative FEA is capped at 4,096 plate cells / 200,000 cell-updates or 4,096 solid cells /
+160,000 cell-updates, within the existing sandbox budget. The optimizer minimizes
 compliance at a material target; it does not enforce a stress, buckling, contact,
 minimum manufacturing thickness or safety-factor constraint. Check the verified
 stress/displacement and mesh refinement before using a candidate.

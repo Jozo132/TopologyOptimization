@@ -12,8 +12,12 @@ exclude = ["vendor/fieldcraft", "legacy-hybrid"]
 [lib]
 crate-type = ["cdylib"]
 
+[features]
+solidcraft-compute-mvp = []
+
 [dependencies]
 serde_json = "1"
+fieldcraft-mesh = { path = "vendor/fieldcraft/crates/mesh" }
 fieldcraft-model = { path = "vendor/fieldcraft/crates/model" }
 fieldcraft-solver = { path = "vendor/fieldcraft/crates/solver" }
 fieldcraft-decks = { path = "vendor/fieldcraft/crates/decks" }
