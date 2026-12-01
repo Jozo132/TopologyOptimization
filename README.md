@@ -278,7 +278,8 @@ never automatically publish releases.
   Rust source and material-library data are unmodified. The reduced workspace
   manifests omit the desktop/geometry dependencies and solver mesher-only dev dependency.
 - `tests/`: integration cases; native analytic and contour tests live beside the adapter. The build also checks result replacement, cleanup, Undo and original appearance restoration on the real host.
-- `legacy-webapp/`: the original webapp, preserved under its original licence.
+- [`legacy-webapp/`](legacy-webapp/): the original webapp, preserved under its original licence.
+   [View the legacy showcase on GitHub Pages](https://jozo132.github.io/TopologyOptimization/legacy-webapp/).
 - `legacy-hybrid/`: retired 0.2.0 companion source and build/test reference material.
 
 The plugin and FieldCraft core use **MIT OR Apache-2.0**. Original FieldCraft

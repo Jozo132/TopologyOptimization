@@ -2,7 +2,7 @@
 
 A high-performance web-based topology optimization application powered by AssemblyScript WASM and GPU acceleration (WebGPU / WebGL2). Features multiple solvers, real-time 3D preview, and a guided 6-step workflow — all with zero external dependencies.
 
-**[Try it out on GitHub Pages](https://jozo132.github.io/TopologyOptimization)**
+**[Try it out on GitHub Pages](https://jozo132.github.io/TopologyOptimization/legacy-webapp/)**
 
 ## Features
 
