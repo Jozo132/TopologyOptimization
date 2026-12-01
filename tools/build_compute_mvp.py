@@ -34,6 +34,7 @@ def main():
     runtime["ui"] = json.loads((ROOT / "panel.json").read_text())
     runtime["commands"].append("plugin.preview")
     runtime["limits"]["fuel"] = 2_000_000_000_000
+    runtime["limits"]["memory_mib"] = 512
     runtime["permissions"] = {"command_groups": ["gpu-compute"]}
     runtime["entries"] = [entry for entry in runtime["entries"] if not entry["name"].startswith("native-")]
     labels = {

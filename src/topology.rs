@@ -473,7 +473,7 @@ pub(crate) fn run(
             ),
         ));
     }
-    let (cells, spacing) = cells(base, limits)?;
+    let (cells, mut spacing) = cells(base, limits)?;
     let protected = cells.iter().map(|c| c.protected).collect::<Vec<_>>();
     let held = protected.iter().filter(|p| **p).count();
     let volumes = base
@@ -499,6 +499,16 @@ pub(crate) fn run(
         return Err(invalid("mesh", "elements must have positive measure"));
     }
     let total_volume = volumes.iter().sum::<f64>();
+    if base.elements().values().any(|e| {
+        matches!(
+            e.kind,
+            fieldcraft_model::ElementKind::Tet4 | fieldcraft_model::ElementKind::Tet10
+        )
+    }) {
+        let characteristic = (6.0 * total_volume / count as f64).cbrt();
+        spacing = [characteristic; 3];
+    }
+
     let held_volume = volumes
         .iter()
         .zip(&protected)
@@ -577,50 +587,62 @@ pub(crate) fn run(
         converged = change < tolerance && iteration >= 4;
         density = next;
     }
-    let mut retained = base.clone();
-    let removed = cells
-        .iter()
-        .zip(&density)
-        .filter_map(|(c, r)| (!c.protected && *r < threshold).then_some(c.label))
-        .collect::<BTreeSet<_>>();
-    if removed.is_empty() {
-        return Err(invalid(
-            "density_threshold",
-            "no cells were removed; increase iterations or the cut threshold, or reduce target volume",
-        ));
+    drop(iteration_solver);
+    drop(neighbors);
+    report_progress(0.9, "FieldCraft: verifying the retained solid mesh");
+    let mut cutoff = threshold;
+    let mut verified = None;
+    for _ in 0..4 {
+        let removed = cells
+            .iter()
+            .zip(&density)
+            .filter_map(|(cell, value)| (!cell.protected && *value < cutoff).then_some(cell.label))
+            .collect::<BTreeSet<_>>();
+        if removed.is_empty() {
+            break;
+        }
+        let mut retained = base.clone();
+        for label in &removed {
+            retained
+                .remove_element(*label)
+                .map_err(|e| invalid("optimization", e))?;
+        }
+        for (name, set) in base.sets() {
+            let mut set = set.clone();
+            set.elements.retain(|element| !removed.contains(element));
+            retained
+                .replace_set(name, set)
+                .map_err(|e| invalid("optimization", e))?;
+        }
+        let used = retained
+            .elements()
+            .values()
+            .flat_map(|e| e.nodes.iter().copied())
+            .collect::<BTreeSet<_>>();
+        for label in base.nodes().keys().filter(|node| !used.contains(node)) {
+            retained
+                .remove_node(*label)
+                .map_err(|e| invalid("optimization", e))?;
+        }
+        match solve(&retained, limits) {
+            Ok(result) => {
+                verified = Some((retained, removed, result));
+                break;
+            }
+            Err(PluginError::Cancelled) => return Err(PluginError::Cancelled),
+            Err(PluginError::InvalidInput(failure))
+                if failure.field == "solver" && failure.reason.contains("singular") =>
+            {
+                cutoff *= 0.7
+            }
+            Err(error) => return Err(error),
+        }
     }
-    for label in &removed {
-        retained
-            .remove_element(*label)
-            .map_err(|e| invalid("optimization", e))?;
-    }
-    // Drop removed references and isolated mesh nodes; protected boundary nodes survive.
-    for (name, set) in base.sets() {
-        let mut set = set.clone();
-        set.elements.retain(|e| !removed.contains(e));
-        retained
-            .replace_set(name, set)
-            .map_err(|e| invalid("optimization", e))?;
-    }
-    let used = retained
-        .elements()
-        .values()
-        .flat_map(|e| e.nodes.iter().copied())
-        .collect::<BTreeSet<_>>();
-    for label in base.nodes().keys().filter(|n| !used.contains(n)) {
-        retained
-            .remove_node(*label)
-            .map_err(|e| invalid("optimization", e))?;
-    }
-    report_progress(
-        0.9,
-        "FieldCraft: verifying the retained solid mesh without soft void cells",
-    );
-    let result = solve(&retained, limits).map_err(|e| invalid("density_threshold", format!("the thresholded topology failed its independent FEA; lower the threshold or increase retained volume: {e:?}")))?;
+    let (retained, removed, result) = verified.ok_or_else(|| invalid("density_threshold", "Could not produce a stable retained mesh. Increase the retained volume or adjust the fixture and load regions."))?;
     let summary = json!({"method":"SIMP compliance / FieldCraft finite elements","penalty":3,"minimum_stiffness_ratio":MIN_STIFFNESS,
         "target_volume_fraction":target,"optimized_density_fraction":density_fraction(&density),
         "retained_cell_fraction":(count-removed.len()) as f64/count as f64,"protected_cells":held,"removed_cells":removed.len(),
-        "original_cells":count,"retained_cells":count-removed.len(),"density_threshold":threshold,
+        "original_cells":count,"retained_cells":count-removed.len(),"density_threshold":cutoff,"requested_density_threshold":threshold,
         "converged":converged,"stop_reason":if converged {"density_change"} else {"iteration_limit"},
         "iterations":history.len()-1,"fea_solves":history.len()+2,"baseline_compliance_n_mm":baseline_compliance,
         "density_model_compliance_n_mm":final_density_compliance,"verified_solid_compliance_n_mm":compliance(&result, force),

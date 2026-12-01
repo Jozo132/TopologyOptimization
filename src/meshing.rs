@@ -180,7 +180,9 @@ pub(crate) fn prepare(params: &Value) -> Result<Value, PluginError> {
         ));
     }
     command("storage.patch", json!({"patch":{"analysis_mesh":saved}}))?;
-    show()?;
+    hide()?;
+    #[cfg(feature = "solidcraft-compute-mvp")]
+    crate::panel::mesh_info(&saved)?;
     Ok(
         json!({"state":"mesh-ready","nodes":mesh.points.len(),"elements":mesh.elements.len(),"quality":saved["quality"],"warnings":saved["warnings"],"geometry":saved["geometry"]}),
     )
@@ -210,66 +212,10 @@ pub(crate) fn show() -> Result<Value, PluginError> {
     let saved = load()?;
     #[cfg(feature = "solidcraft-compute-mvp")]
     crate::panel::mesh_info(&saved)?;
-    let points: Vec<[f64; 3]> =
-        serde_json::from_value(saved["points"].clone()).map_err(|e| invalid("mesh", e))?;
-    let elements: Vec<Vec<usize>> =
-        serde_json::from_value(saved["elements"].clone()).map_err(|e| invalid("mesh", e))?;
-    let mut edges = std::collections::BTreeSet::new();
-    let kind = if saved["quality"] == "high" {
-        fieldcraft_model::ElementKind::Tet10
-    } else {
-        fieldcraft_model::ElementKind::Tet4
-    };
-    // Show the surface only, so the interior does not obscure boundary inspection.
-    let mut faces = std::collections::BTreeMap::<Vec<usize>, (usize, Vec<usize>)>::new();
-    for element in &elements {
-        for face in kind.faces() {
-            let face = face
-                .iter()
-                .map(|i| {
-                    element
-                        .get(*i)
-                        .copied()
-                        .ok_or_else(|| invalid("mesh", "invalid face"))
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            let mut key = face.clone();
-            key.sort_unstable();
-            let entry = faces.entry(key).or_insert((0, face));
-            entry.0 += 1;
-        }
-    }
-    for (count, face) in faces.into_values() {
-        if count != 1 {
-            continue;
-        }
-        let outline = if face.len() == 6 {
-            vec![face[0], face[3], face[1], face[4], face[2], face[5]]
-        } else {
-            face
-        };
-        for i in 0..outline.len() {
-            let a = outline[i];
-            let b = outline[(i + 1) % outline.len()];
-            edges.insert((a.min(b), a.max(b)));
-        }
-    }
-    let mut display = results::Mesh::default();
-    let radius = saved["element_size_mm"].as_f64().unwrap_or(1.) * 0.006;
-    for (a, b) in edges {
-        let a = *points
-            .get(a)
-            .ok_or_else(|| invalid("mesh", "missing node"))?;
-        let b = *points
-            .get(b)
-            .ok_or_else(|| invalid("mesh", "missing node"))?;
-        conditions::bar(&mut display, a, b, radius)?;
-    }
-    hide()?;
-    command(
-        "timeline.add",
-        json!({"feature":{"type":"mesh_import","name":"Analysis mesh","file":"topology-analysis-mesh","meshes":[display.json("Analysis mesh edges".into(),[0.12,0.65,0.85])]}}),
-    )
+    Err(invalid(
+        "mesh",
+        "Mesh overlay requires SolidCraft viewport overlay support.",
+    ))
 }
 pub(crate) fn hide() -> Result<Value, PluginError> {
     let doc = command(
